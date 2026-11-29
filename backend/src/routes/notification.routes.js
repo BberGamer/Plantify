@@ -5,6 +5,7 @@ const controller = require("../controllers/notification.controller");
 
 // A scoped revocation key permits cleanup after local sign-out.
 router.delete("/devices/:installationId", controller.revokeDevice);
+router.get("/updates", authenticate, controller.updates);
 router.use(authenticate, authorizeActiveCustomer);
 router.get("/", controller.list);
 router.get("/unread-count", controller.unreadCount);
