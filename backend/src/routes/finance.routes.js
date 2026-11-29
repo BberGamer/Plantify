@@ -19,6 +19,8 @@ router.get("/orders/:id", c.order);
 router.post("/orders", c.topup);
 router.get("/transactions", c.transactions);
 router.post("/vip/purchase", c.purchase);
+router.get("/admin/plans", c.adminPlans);
+router.patch("/admin/plans/:code", c.updatePlan);
 router.get("/admin/orders", c.adminOrders);
 router.get("/admin/transactions", c.adminTransactions);
 router.get("/admin/events", c.adminEvents);

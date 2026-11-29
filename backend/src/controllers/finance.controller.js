@@ -23,6 +23,12 @@ module.exports = {
   orders: action((r) => service.list("orders", r.user.id, r.query)),
   transactions: action((r) => service.list("transactions", r.user.id, r.query)),
   order: action((r) => service.orderDetail(r.user.id, r.params.id)),
+  adminPlans: action(() => service.listPlans()),
+  updatePlan: financeChange(async (r) => {
+    const result = await service.updatePlan(r.params.code, r.body);
+    notifyChanged("update:finance:catalog");
+    return result;
+  }),
   adminOrders: action((r) => service.list("orders", null, r.query)),
   adminTransactions: action((r) => service.list("transactions", null, r.query)),
   adminEvents: action((r) => service.list("events", null, r.query)),
