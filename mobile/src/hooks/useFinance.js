@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
+import notifications from "../services/notificationService";
 import service from "../services/financeService";
 import useScreenScope from "./useScreenScope";
 import getErrorMessage from "../utils/getErrorMessage";
@@ -24,10 +25,12 @@ export function useFinanceSummary(enabled = true) {
             });
       };
       refresh();
+      const unsubscribe = enabled ? notifications.subscribe(origin, refresh, "finance") : null;
       const timer = setInterval(refresh, 60000);
       return () => {
         active = false;
         clearInterval(timer);
+        unsubscribe?.();
       };
     }, [enabled]),
   );
@@ -62,10 +65,10 @@ export default function useFinance(admin = false, section = "history") {
       if (scope()) setMessage(getErrorMessage(e));
     }
   };
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (silent = false) => {
     const current = ++request.current;
     const scope = capture();
-    setLoading(true);
+    if (silent !== true) setLoading(true);
     try {
       const [result, wallet] = await Promise.all([
         admin || section === "history"
@@ -86,7 +89,7 @@ export default function useFinance(admin = false, section = "history") {
       setList(result);
       setSummary(wallet);
     } catch (e) {
-      if (scope() && current === request.current)
+      if (silent !== true && scope() && current === request.current)
         setMessage(getErrorMessage(e));
     } finally {
       if (scope() && current === request.current) setLoading(false);
@@ -100,7 +103,11 @@ export default function useFinance(admin = false, section = "history") {
       setMessage("");
       setOrder(null);
       refresh();
+      const unsubscribe = notifications.subscribe(getSessionContext(), () => {
+        if (!pending.current) void refresh(true);
+      }, "finance");
       return () => {
+        unsubscribe();
         request.current++;
       };
     }, [refresh]),
