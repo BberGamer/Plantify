@@ -2,7 +2,7 @@ import api from "./api";
 import { fetch } from "expo/fetch";
 import { expireRequestSession, isSessionCurrent } from "./sessionAccess";
 
-function subscribe(session, onChange) {
+function subscribe(session, onChange, topic) {
   const controller = new AbortController();
   let retry;
   async function connect() {
@@ -14,7 +14,7 @@ function subscribe(session, onChange) {
       return;
     try {
       const response = await fetch(
-        api.getUri({ url: "/notifications/events" }),
+        api.getUri({ url: topic ? `/notifications/updates?topic=${topic}` : "/notifications/events" }),
         {
           headers: {
             Authorization: `Bearer ${session.token}`,

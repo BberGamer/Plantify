@@ -57,6 +57,49 @@ export async function api(
     signal?.removeEventListener("abort", abort);
   }
 }
+export function subscribeUpdates(topic, refresh) {
+  const origin = generation;
+  const controller = new AbortController();
+  let retry;
+  async function connect() {
+    if (controller.signal.aborted || origin !== generation || !token) return;
+    try {
+      const response = await fetch(baseURL + "/notifications/updates?topic=" + topic, {
+        headers: { Authorization: "Bearer " + token, Accept: "text/event-stream" },
+        signal: controller.signal,
+      });
+      if ([401, 403].includes(response.status)) return;
+      if (!response.ok || !response.body) throw new Error("Update stream unavailable");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      try {
+        while (!controller.signal.aborted && origin === generation) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let boundary;
+          while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (frame === "data: changed" && !controller.signal.aborted && origin === generation) refresh();
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    } catch {
+      // Reconnect after a transient disconnect.
+    }
+    if (!controller.signal.aborted && origin === generation) retry = setTimeout(connect, 3000);
+  }
+  void connect();
+  return () => {
+    clearTimeout(retry);
+    controller.abort();
+  };
+}
 export const params = (values) => {
   const query = new URLSearchParams(
     Object.entries(values).filter(([, value]) => value !== "" && value != null),

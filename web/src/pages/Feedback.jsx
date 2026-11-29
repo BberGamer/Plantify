@@ -62,6 +62,7 @@ export default function Feedback({ reviewer = "manager" }) {
   const state = useResource(
     endpoint + params({ ...query, page, limit: 20 }),
     version,
+    "feedback",
   );
   async function downloadImages() {
     if (exportLock.current) return;
@@ -201,7 +202,10 @@ export default function Feedback({ reviewer = "manager" }) {
     </>
   );
 }
-function Review({ detail, endpoint, financial, onClose, onSaved }) {
+function Review({ detail: initialDetail, endpoint, financial, onClose, onSaved }) {
+  const { data } = useResource(`${endpoint}/${initialDetail._id}`, 0, "feedback");
+  const detail = data ?? initialDetail;
+  const revision = useRef(initialDetail.review_count);
   const [status, setStatus] = useState(
       detail.status === "pending" ? "accepted" : detail.status,
     ),
@@ -214,7 +218,7 @@ function Review({ detail, endpoint, financial, onClose, onSaved }) {
       onSubmit={async () => {
         await api(`${endpoint}/${detail._id}/review`, {
           method: "PATCH",
-          body: { status, response, review_count: detail.review_count },
+          body: { status, response, review_count: revision.current },
         });
         onSaved();
       }}

@@ -492,8 +492,31 @@ async function list(kind, userId, input = {}) {
       .lean(),
     model.countDocuments(filter),
   ]);
+  let rows = kind === "orders" ? items.map(presentOrder) : items;
+  if (!userId && rows.length) {
+    if (kind === "events") {
+      const orderIds = rows.flatMap((row) => row.order_id ? [row.order_id] : []);
+      const orders = orderIds.length
+        ? await Order.find({ _id: { $in: orderIds } }).select("user_id").lean()
+        : [];
+      const ownerByOrder = new Map(orders.map((order) => [String(order._id), order.user_id]));
+      rows = rows.map((row) => ({
+        ...row,
+        user_id: ownerByOrder.get(String(row.order_id)) ?? null,
+      }));
+    }
+    const userIds = [...new Set(rows.flatMap((row) => row.user_id ? [String(row.user_id)] : []))];
+    const users = userIds.length
+      ? await User.find({ _id: { $in: userIds } }).select("email").lean()
+      : [];
+    const emailByUser = new Map(users.map((user) => [String(user._id), user.email]));
+    rows = rows.map((row) => ({
+      ...row,
+      user_email: emailByUser.get(String(row.user_id)) ?? null,
+    }));
+  }
   return {
-    items: kind === "orders" ? items.map(presentOrder) : items,
+    items: rows,
     total,
     page,
     totalPages: Math.ceil(total / limit),

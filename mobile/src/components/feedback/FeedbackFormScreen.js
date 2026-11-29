@@ -29,19 +29,16 @@ export function DiagnosisSummary({ diagnosis }) {
   );
 }
 
-function HistoryPicker({ onSelect, onClose }) {
+function HistoryPicker({ onSelect }) {
   const { kind, setKind, history: list } = useDiagnosisHistoryList({ limit: 8 });
   return (
     <FlatList data={list.loading || list.error ? [] : list.items} keyExtractor={item => item._id}
       contentContainerStyle={styles.content}
-      ListHeaderComponent={<>
-        <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} onPress={onClose}>Quay lại bản nháp</Button>
-        <FilterOptions value={kind} onChange={setKind} options={[
-          { value: "all", label: "Tất cả" },
-          { value: "plant", label: "Nhận diện cây" },
-          { value: "disease", label: "Bệnh cây" },
-        ]} />
-      </>}
+      ListHeaderComponent={<FilterOptions value={kind} onChange={setKind} options={[
+        { value: "all", label: "Tất cả" },
+        { value: "plant", label: "Nhận diện cây" },
+        { value: "disease", label: "Bệnh cây" },
+      ]} />}
       ListEmptyComponent={list.loading ? <LoadingState /> : list.error
         ? <ListError message={list.error} onRetry={list.retry} />
         : <EmptyState title="Chưa có kết quả đã lưu." icon="document-text-outline" />}
@@ -62,16 +59,17 @@ export default function FeedbackFormScreen({ diagnosisId, financial = false }) {
   const finance = useFinanceSummary(!financial);
   const [choosing, setChoosing] = useState(false);
   const blocked = !financial && finance && !(finance.isproaccount && new Date(finance.vip_expires_at) > new Date());
-  useFormBack(() => {
+  const goBack = () => {
     if (choosing) setChoosing(false);
     else if (router.canGoBack()) router.back();
     else router.replace("/customer/feedback");
-  }, form.busy);
+  };
+  useFormBack(goBack, form.busy);
 
   return (
     <FeedbackFrame title={financial ? "Vấn đề về ví và gói VIP" : choosing ? "Chọn kết quả đã lưu" : "Tạo đóng góp"}
-      busy={form.busy} fallback={choosing ? null : "/customer/feedback"}>
-      {choosing ? <HistoryPicker onClose={() => setChoosing(false)}
+      busy={form.busy} onBack={goBack}>
+      {choosing ? <HistoryPicker
         onSelect={item => { form.selectDiagnosis(item); setChoosing(false); }} />
         : <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {blocked ? <>

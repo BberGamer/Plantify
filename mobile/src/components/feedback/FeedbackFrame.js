@@ -60,16 +60,16 @@ export function FeedbackMessage({ message, onClose }) {
   );
 }
 
-export default function FeedbackFrame({ title, fallback, busy, children }) {
+export default function FeedbackFrame({ title, fallback, busy, onBack, children }) {
   const router = useRouter();
   return (
     <SafeAreaView
       style={feedbackStyles.screen}
       edges={["top", "left", "right", "bottom"]}
     >
-      <ScreenHeader title={title} disabled={busy} onBack={fallback ? () =>
+      <ScreenHeader title={title} disabled={busy} onBack={onBack ?? (fallback ? () =>
         router.canGoBack() ? router.back() : router.replace(fallback)
-      : undefined} />
+      : undefined)} />
       {children}
     </SafeAreaView>
   );

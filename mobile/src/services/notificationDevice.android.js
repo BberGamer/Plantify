@@ -181,6 +181,7 @@ TaskManager.defineTask(TASK, async ({ data, error }) => {
   const payload = data?.data;
   if (
     error ||
+    payload?.display === "system" ||
     !/^[a-f0-9]{24}$/i.test(payload?.notificationId ?? "") ||
     typeof payload.bindingId !== "string"
   )
@@ -239,8 +240,11 @@ TaskManager.defineTask(TASK, async ({ data, error }) => {
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     const data = notification.request.content.data;
+    const isSystemNotification =
+      data?.display === "system" &&
+      /^[a-f0-9]{24}$/i.test(data.notificationId ?? "");
     const show =
-      notification.request.identifier.startsWith("plantify-") &&
+      (notification.request.identifier.startsWith("plantify-") || isSystemNotification) &&
       (await isCurrentPushBinding(data?.bindingId));
     return {
       shouldShowBanner: show,

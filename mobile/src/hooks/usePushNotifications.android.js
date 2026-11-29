@@ -75,14 +75,16 @@ export default function usePushNotifications() {
 
   useEffect(() => {
     const request = response?.notification?.request;
+    const data = request?.content.data;
+    const isSystemNotification = data?.display === "system";
     if (
       !hydrated ||
       !navigationKey ||
-      !request?.identifier.startsWith("plantify-") ||
+      !request ||
+      (!request.identifier.startsWith("plantify-") && !isSystemNotification) ||
       handled.current === request.identifier
     )
       return;
-    const data = request.content.data;
     const session = getSessionContext();
     handled.current = request.identifier;
     Notifications.clearLastNotificationResponse();
