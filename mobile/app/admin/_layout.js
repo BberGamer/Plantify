@@ -52,6 +52,15 @@ export default function AdminLayout() {
         }}
       />
       <Tabs.Screen
+        name="issues"
+        options={{
+          title: "Xử lý vấn đề",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbox-ellipses-outline" color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: "Hồ sơ",

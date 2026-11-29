@@ -1,5 +1,5 @@
 const validate = require("./common");
-const { types, decisions, reasons } = require("../models/feedback.model");
+const { types, decisions, diagnosisReasons, financeReasons } = require("../models/feedback.model");
 
 function boundedText(value, field, max, label) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max)
@@ -21,16 +21,20 @@ function date(value, field) {
   return new Date(utc.getTime() - 7 * 60 * 60 * 1000);
 }
 
-function create(body, requestKey) {
+function create(body, requestKey, finance = false) {
   validate.object(body);
   if (
     typeof requestKey !== "string" ||
     !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestKey)
   )
     validate.invalid("request_key", "Mã yêu cầu gửi không hợp lệ.");
+  const reasons = finance ? financeReasons : diagnosisReasons;
   if (typeof body.reason !== "string" || !Object.hasOwn(reasons, body.reason))
     validate.invalid("reason", "Vui lòng chọn lý do đóng góp.");
+  if (finance && body.diagnosis_id !== undefined)
+    validate.invalid("diagnosis_id", "Vấn đề ví và VIP không liên kết với chẩn đoán.");
   return {
+    type: finance ? "finance_feedback" : "diagnosis_feedback",
     reason: body.reason,
     description: reasons[body.reason],
     diagnosis_id:
@@ -41,7 +45,7 @@ function create(body, requestKey) {
   };
 }
 
-function list(query, manager) {
+function list(query, reviewer) {
   const page = validate.positiveInteger(query.page, 1, "page");
   const limit = validate.positiveInteger(query.limit, 20, "limit", 50);
   if (!Number.isSafeInteger((page - 1) * limit)) validate.invalid("page");
@@ -50,7 +54,7 @@ function list(query, manager) {
   if (query.type !== undefined) filter.type = choice(query.type, "type", types);
   if (query.status !== undefined)
     filter.status = choice(query.status, "status", ["pending", ...decisions]);
-  if (manager) {
+  if (reviewer) {
     if (query.email !== undefined) email = validate.email(query.email);
     const from = query.from === undefined ? null : date(query.from, "from");
     const to = query.to === undefined ? null : date(query.to, "to");

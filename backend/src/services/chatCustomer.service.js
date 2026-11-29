@@ -234,7 +234,7 @@ const sources = {
         `Tên tài khoản ${short(user.fullName, 100)} · Email ${short(user.email, 150)}${user.phone ? ` · Điện thoại ${short(user.phone, 32)}` : ""}`,
         isVip(user, now) ? `Gói VIP ${user.vip_plan || "đang hoạt động"} · Hết hạn ${dateTime(user.vip_expires_at)}` :
           user.vip_expires_at ? `Gói VIP đã hết hạn hoặc ngừng hoạt động · Mốc hết hạn ${dateTime(user.vip_expires_at)}` : "Tài khoản hiện dùng gói thường.",
-        `Nhắc điều trị đang ${user.notification_preferences?.treatment_reminders === false ? "tắt" : "bật"}.`,
+        `Thông báo đang ${user.notification_preferences?.treatment_reminders === false ? "tắt" : "bật"}.`,
       ],
     };
   },

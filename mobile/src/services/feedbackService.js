@@ -15,8 +15,8 @@ const mimeByExtension = {
   png: "image/png",
   webp: "image/webp",
 };
-const path = (manager, id) =>
-  `/feedback${manager ? "/manager" : ""}${id ? "/" + id : ""}`;
+const path = (reviewer, id) =>
+  `/feedback${reviewer ? `/${reviewer}` : ""}${id ? "/" + id : ""}`;
 
 export function feedbackPhotoError(asset, file = asset?.file) {
   const size = file?.size ?? asset?.fileSize;
@@ -42,15 +42,15 @@ export function feedbackPhotoError(asset, file = asset?.file) {
 }
 
 export default {
-  async list(params, manager = false) {
-    const { data } = await api.get(path(manager), { params });
+  async list(params, reviewer) {
+    const { data } = await api.get(path(reviewer), { params });
     return adaptFeedbackList(data);
   },
-  async detail(id, manager, signal) {
-    const { data } = await api.get(path(manager, id), { signal });
+  async detail(id, reviewer, signal) {
+    const { data } = await api.get(path(reviewer, id), { signal });
     return data.data;
   },
-  async create({ reason, diagnosisId, images, key }) {
+  async create({ reason, financial, diagnosisId, images, key }) {
     const sessionContext = getSessionContext();
     const body = new FormData();
     body.append("reason", reason);
@@ -83,32 +83,32 @@ export default {
     }
     if (!isSessionCurrent(sessionContext))
       throw sessionError("SESSION_CHANGED");
-    const { data } = await api.post(path(false), body, {
+    const { data } = await api.post(financial ? "/feedback/finance" : "/feedback", body, {
       sessionContext,
       headers: { "Content-Type": null, "Idempotency-Key": key },
       timeout: 150000,
     });
     return data.data;
   },
-  async review(id, input) {
-    const { data } = await api.patch(`${path(true, id)}/review`, input);
+  async review(id, input, reviewer) {
+    const { data } = await api.patch(`${path(reviewer, id)}/review`, input);
     return data.data;
   },
   managerHistoryImageUrl(id) {
-    return api.getUri({ url: `${path(true, id)}/history-image` });
+    return api.getUri({ url: `${path("manager", id)}/history-image` });
   },
   async managerHistoryImage(id, signal) {
-    const { data } = await api.get(`${path(true, id)}/history-image`, {
+    const { data } = await api.get(`${path("manager", id)}/history-image`, {
       signal,
       responseType: "blob",
     });
     return data;
   },
-  imageUrl(id, index, manager) {
-    return api.getUri({ url: `${path(manager, id)}/images/${index}` });
+  imageUrl(id, index, reviewer) {
+    return api.getUri({ url: `${path(reviewer, id)}/images/${index}` });
   },
-  async image(id, index, manager, signal) {
-    const { data } = await api.get(`${path(manager, id)}/images/${index}`, {
+  async image(id, index, reviewer, signal) {
+    const { data } = await api.get(`${path(reviewer, id)}/images/${index}`, {
       signal,
       responseType: "blob",
     });
