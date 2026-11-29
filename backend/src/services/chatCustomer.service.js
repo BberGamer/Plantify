@@ -53,7 +53,14 @@ const amount = (number) => `${new Intl.NumberFormat("vi-VN").format(number || 0)
 function chooseDomains(text) {
   if (/\b(tat ca|toan bo) (du lieu|thong tin) (cua toi|ca nhan)\b/.test(text))
     return Object.keys(domains);
-  const selected = Object.keys(domains).filter((key) => domains[key][1].test(text));
+  // Hỏi phác đồ cho một bệnh là tra cứu kiến thức, không phải lịch đã lưu.
+  // "Cho tôi" chỉ là cách yêu cầu, không thể hiện quyền sở hữu lịch.
+  const treatmentReference = /\b(phac do|tai lieu|docx|tham khao|benh|theo plantify)\b/.test(text);
+  const personalTreatment = /\b(cua toi|toi da|toi dang|dang dieu tri|dang ap dung|tien do dieu tri|qua trinh dieu tri|dot dieu tri|da (tao|luu|ap dung)|lich (da|dang)|trong vuon)\b/.test(text);
+  const selected = Object.keys(domains).filter((key) =>
+    domains[key][1].test(text) &&
+    (key !== "treatments" || !treatmentReference || personalTreatment),
+  );
   if (/^vi( tien)?( con bao nhieu| hien tai)?$/.test(text)) selected.push("wallet");
   if (/\b(tong hop|ke hoach|viec gi|can lam gi|lich hom nay)\b/.test(text) &&
       /\b(hom nay|ngay mai|trong ngay|tuan nay)\b/.test(text) && !selected.length)
