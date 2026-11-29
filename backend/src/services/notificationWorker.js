@@ -14,6 +14,7 @@ const { notifyChanged } = require("./notification.service");
 const DAY = 86400000;
 const VIETNAM_OFFSET = 7 * 3600000;
 const INTERVAL = 60000;
+let sendPush;
 const vietnamDate = (date) =>
   new Date(+date + VIETNAM_OFFSET).toISOString().slice(0, 10);
 const careDueAt = (day, time) => new Date(`${day}T${time}:00+07:00`);
@@ -177,8 +178,9 @@ async function eligible(item) {
   );
 }
 
-async function publish(from, now, pushEnabled) {
+async function publish(from, now, pushEnabled, notificationId) {
   const items = Notification.find({
+    ...(notificationId && { _id: notificationId, type: "feedback_reply" }),
     scheduled_for: { $gte: from, $lte: now },
     status: {
       $in: pushEnabled ? ["scheduled", "published", "sent"] : ["scheduled"],
@@ -287,15 +289,26 @@ async function deliver(delivery, send) {
   const ttl = +delivery.expires_at - Date.now();
   if (ttl <= 0) return finish("skipped");
 
+  const notificationId = String(item._id);
   try {
     await send({
       token: device.token,
-      android: { priority: "high", ttl },
+      android: {
+        priority: "high",
+        ttl,
+        notification: {
+          title: "Plantify",
+          body: "Mở ứng dụng để xem thông báo mới.",
+          channelId: "plantify-reminders",
+          tag: `plantify-${notificationId}`,
+        },
+      },
       data: {
-        notificationId: String(item._id),
+        notificationId,
         bindingId: device._id,
         kind: item.type,
         expiresAt: String(+delivery.expires_at),
+        display: "system",
       },
     });
   } catch (error) {
@@ -329,16 +342,12 @@ async function deliver(delivery, send) {
   return status;
 }
 
-async function tick({ send, now = new Date() } = {}) {
-  const from = new Date(+now - DAY);
-  await discover(from, now);
-  const published = await publish(from, now, !!send);
-  const stats = { published, sent: 0, failed: 0, skipped: 0, pending: 0 };
-  if (!send) return stats;
+async function drainDeliveries(send, stats, notificationId) {
   for (let index = 0; index < 100; index++) {
     const time = new Date();
     const delivery = await Delivery.findOneAndUpdate(
       {
+        ...(notificationId && { notification_id: notificationId }),
         status: { $in: ["pending", "sending"] },
         retry_at: { $lte: time },
         expires_at: { $gt: time },
@@ -356,7 +365,28 @@ async function tick({ send, now = new Date() } = {}) {
     if (!delivery) break;
     stats[await deliver(delivery, send)]++;
   }
+}
+
+async function tick({ send, now = new Date() } = {}) {
+  const from = new Date(+now - DAY);
+  await discover(from, now);
+  const published = await publish(from, now, !!send);
+  const stats = { published, sent: 0, failed: 0, skipped: 0, pending: 0 };
+  if (send) await drainDeliveries(send, stats);
   return stats;
+}
+
+async function dispatchFeedbackReply(notificationId) {
+  if (!sendPush || !notificationId) return;
+  try {
+    const now = new Date();
+    await publish(new Date(+now - DAY), now, true, notificationId);
+    const stats = { sent: 0, failed: 0, skipped: 0, pending: 0 };
+    await drainDeliveries(sendPush, stats, notificationId);
+    if (Object.values(stats).some(Boolean)) console.info("[Notifications] Feedback", stats);
+  } catch (error) {
+    console.error("[Notifications] Gửi phản hồi góp ý thất bại.", error.code || error.name);
+  }
 }
 
 async function start() {
@@ -371,7 +401,7 @@ async function start() {
         "plantify-notifications",
       ),
     );
-    send = (message) => messaging.send(message);
+    sendPush = send = (message) => messaging.send(message);
   }
   let running = false;
   async function run() {
@@ -401,4 +431,4 @@ async function start() {
   ).unref();
 }
 
-module.exports = { start, tick };
+module.exports = { start, tick, dispatchFeedbackReply };

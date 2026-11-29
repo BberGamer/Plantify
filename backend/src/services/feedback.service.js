@@ -9,6 +9,7 @@ const validate = require("../validators/common");
 const AppError = require("../utils/app-error");
 const { isVip } = require("../utils/vip");
 const { notifyChanged } = require("./notification.service");
+const { dispatchFeedbackReply } = require("./notificationWorker");
 const fs = require("node:fs/promises");
 
 const missing = () =>
@@ -214,7 +215,11 @@ async function review(id, reviewerId, input, reviewer) {
     ...(reviewer === "admin" ? { admin_id: reviewerId } : { manager_id: reviewerId }),
     reviewed_at: new Date(),
   };
-  const notifiedUserId = await mongoose.connection.transaction(async (session) => {
+  let notification;
+  let ownerId;
+  await mongoose.connection.transaction(async (session) => {
+    // The MongoDB driver can retry this callback and discard its return value.
+    notification = null;
     const updated = await Feedback.findOneAndUpdate(
       { ...scope, review_count: input.review_count },
       {
@@ -235,13 +240,14 @@ async function review(id, reviewerId, input, reviewer) {
         "Đóng góp đã được cập nhật. Hãy tải lại trước khi xử lý.",
       );
     }
+    ownerId = updated.user_id;
     const recipient = await User.findById(updated.user_id)
       .select("notification_preferences.treatment_reminders")
       .session(session)
       .lean();
     if (recipient?.notification_preferences?.treatment_reminders === false)
-      return null;
-    await Notification.create(
+      return;
+    const [created] = await Notification.create(
       [
         {
           user_id: updated.user_id,
@@ -258,9 +264,13 @@ async function review(id, reviewerId, input, reviewer) {
       ],
       { session },
     );
-    return updated.user_id;
+    notification = created;
   });
-  if (notifiedUserId) notifyChanged(notifiedUserId);
+  notifyChanged(`update:feedback:customer:${ownerId}`);
+  if (notification) {
+    notifyChanged(notification.user_id);
+    void dispatchFeedbackReply(notification._id);
+  }
   return detail(id, null, reviewer);
 }
 
