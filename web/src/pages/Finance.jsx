@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, itemsOf, params } from "../services/api";
 import useResource from "../hooks/useResource";
+import VipPlans from "./VipPlans";
 import {
   ActionForm,
   Badge,
@@ -21,11 +22,11 @@ export default function Finance() {
   const state = useResource(
     "/commerce/admin/" +
       kind +
-      params({
+      (kind === "plans" ? "" : params({
         page,
         [kind === "transactions" ? "type" : "status"]: filter,
         ...(kind !== "events" ? { user_id: queryUser } : {}),
-      }),
+      })),
     version,
     "finance",
   );
@@ -61,6 +62,7 @@ export default function Finance() {
           ["orders", "Đơn nạp"],
           ["transactions", "Lịch sử giao dịch"],
           ["events", "Đối soát SePay"],
+          ["plans", "Quản lý gói VIP"],
         ].map(([key, label]) => (
           <button
             className={kind === key ? "selected" : ""}
@@ -75,6 +77,7 @@ export default function Finance() {
           </button>
         ))}
       </div>
+      {kind === "plans" ? <VipPlans state={state} onSaved={reload} /> : <>
       <div className="toolbar">
         <select
           aria-label="Bộ lọc trạng thái"
@@ -186,6 +189,7 @@ export default function Finance() {
         />
         <Pager data={state.data} page={page} setPage={setPage} />
       </div>
+      </>}
       {draft ? (
         <ActionForm
           title={
