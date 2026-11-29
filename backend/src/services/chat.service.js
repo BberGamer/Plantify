@@ -40,8 +40,9 @@ const SYSTEM_PROMPT =
   "Khi dùng DOCX, nói rõ đây là tài liệu tham khảo và dẫn số nguồn tương ứng; không gọi đó là phác đồ đã duyệt. " +
   "Không kết luận Plantify không có tài liệu/phác đồ chỉ vì không tìm thấy nguồn đã duyệt; phân biệt kết quả truy xuất với toàn bộ dữ liệu. " +
   "Không tạo hoặc áp dụng lịch điều trị qua chat; hướng dẫn người dùng dùng chức năng Điều trị. " +
-  "Nếu không có nguồn phù hợp, nói rõ chưa tìm thấy thông tin trong Plantify; có thể giải thích kiến thức " +
-  "chăm sóc chung nhưng phải phân biệt với dữ liệu Plantify. Thuốc, hoạt chất và liều lượng chỉ được nêu khi có nguồn phác đồ đã duyệt phù hợp. " +
+  "Chỉ trả lời bằng thông tin có trong dữ liệu tham chiếu Plantify được cung cấp, không bổ sung kiến thức ngoài dự án. " +
+  "Nếu nguồn không phù hợp hoặc không đủ thông tin để trả lời, nói rõ Plantify chưa có dữ liệu phù hợp; không lấy hướng dẫn của cây khác thay thế. " +
+  "Thuốc, hoạt chất và liều lượng chỉ được nêu khi có nguồn phác đồ đã duyệt phù hợp. " +
   "Khi người dùng yêu cầu phác đồ tham khảo từ DOCX, có thể trả lời dài hơn để trình bày đủ các bước/ngày thực sự có trong nguồn; nêu rõ phần thiếu, không tự điền.";
 
 // Chặn gửi trùng trên cùng tài khoản trong một process, kể cả nhiều màn hình/thiết bị.

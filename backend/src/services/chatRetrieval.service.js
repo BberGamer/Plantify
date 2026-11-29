@@ -192,7 +192,7 @@ const isProtocolListing = (message) => {
   const query = normalize(message);
   return (
     /\b(phac do|dieu tri)\b/.test(query) &&
-    /\b(cay nao|loai nao|nhung cay|nhung loai|cac loai cay|danh sach|liet ke|tat ca|toan bo|bao nhieu)\b/.test(
+    /\b(cay nao|loai nao|nhung cay|nhung loai|cac loai cay|danh sach|liet ke|tat ca|toan bo|bao nhieu (phac do|cay|loai)|so luong phac do)\b/.test(
       query,
     )
   );
@@ -261,17 +261,30 @@ const protocolListing = (corpus, message) => {
 
 const namedPlants = (message, plants) => {
   const query = ` ${normalize(message)} `;
-  return plants
-    .filter((plant) =>
-      [
-        plant.common_name,
-        plant.scientific_name,
-      ].some(
-        (name) =>
-          normalize(name).length >= 3 && query.includes(` ${normalize(name)} `),
-      ),
-    )
-    .map((plant) => String(plant._id));
+  const mentions = plants.flatMap((plant) =>
+    [plant.common_name, plant.scientific_name].filter(Boolean).flatMap((name) => {
+      const normalized = normalize(name);
+      if (normalized.length < 3) return [];
+      const matches = [...query.matchAll(new RegExp(`(?= ${normalized} )`, "g"))];
+      return matches.map((match) => ({ id: String(plant._id), start: match.index, end: match.index + normalized.length + 1 }));
+    }),
+  );
+  // "Anh đào" không đồng thời được coi là đang hỏi về cây "Đào".
+  return [...new Set(mentions.filter((mention) => !mentions.some((other) =>
+    other.start <= mention.start && other.end >= mention.end &&
+    other.end - other.start > mention.end - mention.start,
+  )).map((mention) => mention.id))];
+};
+
+const hasUnknownCareSubject = (message, plants) => {
+  const query = normalize(message);
+  // Chỉ bắt chủ thể sau một yêu cầu chăm sóc rõ ràng; không đoán tên cây từ từ khóa chung.
+  const subject = query.match(/\b(?:cach tuoi|tuoi nuoc|tuoi|cham soc|bon phan|anh sang cho)\s+(?:cho\s+)?(?:cay\s+)?(.+)/)?.[1];
+  if (!subject || /^(?:nhu the nao|ra sao|bao nhieu|khi nao|dung cach|hop ly|vao|buoi|hang ngay)\b/.test(subject)) return false;
+  return !plants.some((plant) => [plant.common_name, plant.scientific_name].some((name) => {
+    const normalized = normalize(name);
+    return normalized.length >= 3 && (subject === normalized || subject.startsWith(`${normalized} `));
+  }));
 };
 
 const rank = (documents, message, history = [], plants = [], consultation) => {
@@ -282,6 +295,7 @@ const rank = (documents, message, history = [], plants = [], consultation) => {
       subjects.set(doc.plantIds[0], { _id: doc.plantIds[0], common_name: doc.plantName });
   }
   const retrievalPlants = [...subjects.values()];
+  if (hasUnknownCareSubject(message, retrievalPlants)) return [];
   const treatmentIntent =
     /\b(phac do|dieu tri|chua benh|tri benh|thuoc|lieu luong|giai doan)\b/.test(
       normalize(message),
@@ -500,6 +514,9 @@ const createRetriever =
         content,
         method: "bm25",
         status: selected.length ? "matched" : "no_match",
+        ...(!selected.length && {
+          localReply: "Plantify chưa có dữ liệu phù hợp để trả lời câu hỏi này.",
+        }),
         consultation,
         symptomReference,
       };
