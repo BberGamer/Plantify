@@ -12,6 +12,7 @@ export default function Home() {
             "Tài chính",
             "Theo dõi đơn nạp, giao dịch và đối soát SePay.",
           ],
+          ["issues", "Xử lý vấn đề", "Tiếp nhận phản hồi về ví và gói VIP."],
         ]
       : [
           ["plants", "Cây trồng", "Cập nhật danh mục và liên kết nhãn AI."],
@@ -21,7 +22,7 @@ export default function Home() {
             "Phác đồ điều trị",
             "Tải DOCX để tạo phác đồ điều trị.",
           ],
-          ["feedback", "Đóng góp ý kiến", "Tiếp nhận phản hồi từ người dùng."],
+          ["feedback", "Đóng góp chẩn đoán", "Tiếp nhận phản hồi về kết quả nhận diện và chẩn đoán."],
         ];
   return (
     <>

@@ -3,6 +3,7 @@ const validate = require("../validators/feedback.validator");
 const { success } = require("../utils/api-response");
 const AppError = require("../utils/app-error");
 const archiver = require("archiver");
+const { notifyChanged } = require("../services/notification.service");
 
 const action = (handler) => async (req, res, next) => {
   try {
@@ -21,40 +22,41 @@ const requireVip = async (req, res, next) => {
   }
 };
 
-const create = action(async (req, res) => {
-  const input = validate.create(req.body, req.get("Idempotency-Key"));
+const create = (finance = false) => action(async (req, res) => {
+  const input = validate.create(req.body, req.get("Idempotency-Key"), finance);
   const result = await service.create(req.user.id, input, req.files);
+  notifyChanged(`update:feedback:${finance ? "admin" : "manager"}`);
+  notifyChanged(`update:feedback:customer:${req.user.id}`);
   return success(res, "Đã gửi đóng góp.", result, 201);
 });
 
-const list = (manager = false) =>
+const list = (reviewer) =>
   action(async (req, res) =>
     success(
       res,
       "Đã tải danh sách đóng góp.",
       await service.list(
-        validate.list(req.query, manager),
-        manager ? null : req.user.id,
+        validate.list(req.query, reviewer),
+        reviewer ? null : req.user.id,
+        reviewer,
       ),
     ),
   );
 
-const detail = (manager = false) =>
+const detail = (reviewer) =>
   action(async (req, res) =>
     success(
       res,
       "Đã tải đóng góp.",
-      await service.detail(req.params.id, manager ? null : req.user.id),
+      await service.detail(req.params.id, reviewer ? null : req.user.id, reviewer),
     ),
   );
 
-const review = action(async (req, res) =>
-  success(
-    res,
-    "Đã lưu kết quả xử lý.",
-    await service.review(req.params.id, req.user.id, validate.review(req.body)),
-  ),
-);
+const review = (reviewer) => action(async (req, res) => {
+  const result = await service.review(req.params.id, req.user.id, validate.review(req.body), reviewer);
+  notifyChanged(`update:feedback:${reviewer}`);
+  return success(res, "Đã lưu kết quả xử lý.", result);
+});
 
 function sendPrivateImage(res, next, data, missingImage) {
   res.set({
@@ -67,12 +69,13 @@ function sendPrivateImage(res, next, data, missingImage) {
   });
 }
 
-const image = (manager = false) =>
+const image = (reviewer) =>
   action(async (req, res, next) => {
     const data = await service.image(
       req.params.id,
       req.params.index,
-      manager ? null : req.user.id,
+      reviewer ? null : req.user.id,
+      reviewer,
     );
     return sendPrivateImage(
       res,

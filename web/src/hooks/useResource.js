@@ -1,20 +1,29 @@
 import { useEffect, useState } from "react";
-import { api } from "../services/api";
-export default function useResource(path, version = 0) {
+import { api, subscribeUpdates } from "../services/api";
+export default function useResource(path, version = 0, topic) {
   const [state, setState] = useState({ data: null, loading: true, error: "" });
   useEffect(() => {
     const controller = new AbortController();
     setState({ data: null, loading: true, error: "" });
-    api(path, { signal: controller.signal })
+    let request = 0;
+    const load = (silent = false) => {
+      const current = ++request;
+      return api(path, { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && current === request)
           setState({ data, loading: false, error: "" });
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
+        if (!silent && !controller.signal.aborted && current === request)
           setState({ data: null, loading: false, error: error.message });
       });
-    return () => controller.abort();
-  }, [path, version]);
+    };
+    void load();
+    const unsubscribe = topic ? subscribeUpdates(topic, () => void load(true)) : null;
+    return () => {
+      unsubscribe?.();
+      controller.abort();
+    };
+  }, [path, version, topic]);
   return state;
 }

@@ -19,6 +19,7 @@ const menus = {
     ["", "Tổng quan", LayoutDashboard],
     ["users", "Người dùng", Users],
     ["finance", "Tài chính", Wallet],
+    ["issues", "Xử lý vấn đề", MessageSquare],
   ],
   manager: [
     ["", "Tổng quan", LayoutDashboard],

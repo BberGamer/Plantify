@@ -43,9 +43,10 @@ function ProtectedImage({ path }) {
     <span>{failed ? "Không tải được ảnh" : "Đang tải ảnh…"}</span>
   );
 }
-export default function Feedback() {
+export default function Feedback({ reviewer = "manager" }) {
+  const financial = reviewer === "admin";
+  const endpoint = `/feedback/${reviewer}`;
   const [filters, setFilters] = useState({
-      type: "",
       status: "",
       email: "",
       from: "",
@@ -59,8 +60,9 @@ export default function Feedback() {
     [exporting, setExporting] = useState(false);
   const exportLock = useRef(false);
   const state = useResource(
-    "/feedback/manager" + params({ ...query, page, limit: 20 }),
+    endpoint + params({ ...query, page, limit: 20 }),
     version,
+    "feedback",
   );
   async function downloadImages() {
     if (exportLock.current) return;
@@ -90,8 +92,8 @@ export default function Feedback() {
   }
   return (
     <>
-      <p className="eyebrow">MANAGER / PHẢN HỒI</p>
-      <h1>Đóng góp ý kiến</h1>
+      <p className="eyebrow">{financial ? "ADMIN / TÀI CHÍNH" : "MANAGER / PHẢN HỒI"}</p>
+      <h1>{financial ? "Xử lý vấn đề về ví và gói VIP" : "Đóng góp chẩn đoán"}</h1>
       <form
         className="toolbar"
         onSubmit={(e) => {
@@ -101,15 +103,6 @@ export default function Feedback() {
           setVersion((v) => v + 1);
         }}
       >
-        <select
-          aria-label="Loại đóng góp"
-          value={filters.type}
-          onChange={(e) => setFilters({ ...filters, type: e.target.value })}
-        >
-          <option value="">Tất cả loại</option>
-          <option value="diagnosis_feedback">Feedback chẩn đoán</option>
-          <option value="proactive_feedback">Feedback chủ động</option>
-        </select>
         <select
           aria-label="Trạng thái"
           value={filters.status}
@@ -149,9 +142,13 @@ export default function Feedback() {
           onChange={(e) => setFilters({ ...filters, to: e.target.value })}
         />
         <button className="primary">Lọc / Tải lại</button>
-        <button type="button" disabled={Boolean(exporting)} onClick={downloadImages}>
+        {!financial && <button
+          type="button"
+          disabled={Boolean(exporting)}
+          onClick={downloadImages}
+        >
           {exporting ? "Đang tạo file ZIP…" : "Tải ảnh đã tiếp nhận (.zip)"}
-        </button>
+        </button>}
       </form>
       <Notice>{error}</Notice>
       <div className="panel">
@@ -159,13 +156,6 @@ export default function Feedback() {
           {...state}
           rows={itemsOf(state.data)}
           columns={[
-            {
-              title: "Loại",
-              render: (r) =>
-                r.type === "diagnosis_feedback"
-                  ? "Feedback chẩn đoán"
-                  : "Feedback chủ động",
-            },
             {
               title: "Người gửi",
               render: (r) => (
@@ -184,7 +174,7 @@ export default function Feedback() {
                 <button
                   onClick={async () => {
                     try {
-                      setDetail(await api("/feedback/manager/" + r._id));
+                      setDetail(await api(`${endpoint}/${r._id}`));
                       setError("");
                     } catch (e) {
                       setError(e.message);
@@ -203,6 +193,8 @@ export default function Feedback() {
         <Review
           key={detail._id}
           detail={detail}
+          endpoint={endpoint}
+          financial={financial}
           onClose={() => setDetail(null)}
           onSaved={() => setVersion((v) => v + 1)}
         />
@@ -210,20 +202,23 @@ export default function Feedback() {
     </>
   );
 }
-function Review({ detail, onClose, onSaved }) {
+function Review({ detail: initialDetail, endpoint, financial, onClose, onSaved }) {
+  const { data } = useResource(`${endpoint}/${initialDetail._id}`, 0, "feedback");
+  const detail = data ?? initialDetail;
+  const revision = useRef(initialDetail.review_count);
   const [status, setStatus] = useState(
       detail.status === "pending" ? "accepted" : detail.status,
     ),
     [response, setResponse] = useState(detail.response || "");
   return (
     <ActionForm
-      title="Chi tiết đóng góp"
+      title={financial ? "Chi tiết vấn đề" : "Chi tiết đóng góp"}
       onClose={onClose}
       submit="Gửi phản hồi"
       onSubmit={async () => {
-        await api("/feedback/manager/" + detail._id + "/review", {
+        await api(`${endpoint}/${detail._id}/review`, {
           method: "PATCH",
-          body: { status, response, review_count: detail.review_count },
+          body: { status, response, review_count: revision.current },
         });
         onSaved();
       }}
@@ -237,11 +232,11 @@ function Review({ detail, onClose, onSaved }) {
         {Array.from({ length: detail.image_count }, (_, i) => (
           <ProtectedImage
             key={i}
-            path={"/feedback/manager/" + detail._id + "/images/" + i}
+            path={`${endpoint}/${detail._id}/images/${i}`}
           />
         ))}
       </div>
-      {detail.diagnosis_id ? (
+      {!financial && detail.diagnosis_id ? (
         <section className="inset">
           <h3>Lịch sử nhận diện / chẩn đoán liên kết</h3>
           <p>Mã: {detail.diagnosis_id}</p>
@@ -254,11 +249,20 @@ function Review({ detail, onClose, onSaved }) {
                   detail.diagnosis.disease_name ||
                   "Kết quả đã lưu"}
               </p>
-              <p>Loại kết quả: {detail.diagnosis.result_kind === "plant" ? "Nhận diện cây" : "Chẩn đoán bệnh"}</p>
+              <p>
+                Loại kết quả:{" "}
+                {detail.diagnosis.result_kind === "plant"
+                  ? "Nhận diện cây"
+                  : "Chẩn đoán bệnh"}
+              </p>
               <p>Ngày thực hiện: {date(detail.diagnosis.created_at)}</p>
-              {typeof detail.diagnosis.confidence === "number" ? <p>Độ tin cậy: {(detail.diagnosis.confidence * 100).toFixed(1)}%</p> : null}
+              {typeof detail.diagnosis.confidence === "number" ? (
+                <p>
+                  Độ tin cậy: {(detail.diagnosis.confidence * 100).toFixed(1)}%
+                </p>
+              ) : null}
               <ProtectedImage
-                path={"/feedback/manager/" + detail._id + "/history-image"}
+                path={`${endpoint}/${detail._id}/history-image`}
               />
             </>
           ) : (
@@ -285,7 +289,7 @@ function Review({ detail, onClose, onSaved }) {
           <summary>Lịch sử xử lý</summary>
           {detail.review_history.map((r, i) => (
             <p key={i}>
-              {date(r.reviewed_at)} · {r.manager_name} · {r.response}
+              {date(r.reviewed_at)} · {r.reviewer_name || r.manager_name} · {r.response}
             </p>
           ))}
         </details>

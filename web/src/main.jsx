@@ -26,6 +26,7 @@ createRoot(document.getElementById("root")).render(
                 <>
                   <Route path="users" element={<Users />} />
                   <Route path="finance" element={<Finance />} />
+                  <Route path="issues" element={<Feedback reviewer="admin" />} />
                 </>
               ) : (
                 <>

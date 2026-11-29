@@ -4,9 +4,9 @@ export const statusLabels = {
   rejected: "Từ chối",
 };
 export const typeLabels = {
-  diagnosis_feedback: "Feedback chẩn đoán",
-  proactive_feedback: "Feedback Chủ động",
+  diagnosis_feedback: "Chẩn đoán",
+  proactive_feedback: "Đóng góp trước đây",
+  finance_feedback: "Ví tiền, gói VIP",
 };
 export const feedbackTime = (value) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-

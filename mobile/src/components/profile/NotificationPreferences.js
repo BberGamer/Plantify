@@ -10,7 +10,7 @@ export default function NotificationPreferences({ disabled }) {
     <>
       <ProfileInfoRow
         icon="notifications-outline"
-        label="Nhắc điều trị"
+        label="Thông báo"
         value={
           enabled === null
             ? error
@@ -23,7 +23,7 @@ export default function NotificationPreferences({ disabled }) {
         last
         action={
           <Switch
-            accessibilityLabel="Nhắc điều trị"
+            accessibilityLabel="Thông báo"
             value={enabled === true}
             disabled={disabled || busy || enabled === null}
             onValueChange={update}

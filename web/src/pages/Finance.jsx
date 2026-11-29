@@ -27,6 +27,7 @@ export default function Finance() {
         ...(kind !== "events" ? { user_id: queryUser } : {}),
       }),
     version,
+    "finance",
   );
   const reload = () => setVersion((v) => v + 1);
   const options =
@@ -132,9 +133,18 @@ export default function Finance() {
               render: (r) => (
                 <>
                   <strong>{r.code || r.plan || r.provider_id || r.type}</strong>
-                  <small>{r.user_id || r.order_id || "—"}</small>
+                  {kind === "events" && r.order_id ? <small>{r.order_id}</small> : null}
                 </>
               ),
+            },
+            {
+              title: "Người dùng",
+              render: (r) => r.user_id ? (
+                <>
+                  <strong>{r.user_email || "Không có email"}</strong>
+                  <small>{String(r.user_id)}</small>
+                </>
+              ) : <span className="muted">Chưa liên kết</span>,
             },
             {
               title: "Số tiền",
