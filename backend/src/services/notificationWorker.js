@@ -106,6 +106,12 @@ async function eligible(item) {
     .select("status role notification_preferences")
     .lean();
   if (!user?.status || user.role !== "customer") return false;
+  const preferences = user.notification_preferences;
+  if (
+    preferences?.treatment_reminders === false ||
+    preferences?.treatment_reminders_enabled_at > item.scheduled_for
+  )
+    return false;
   if (item.type === "feedback_reply") {
     return (
       !!item.feedback_id &&
@@ -147,12 +153,6 @@ async function eligible(item) {
     return !!plant && !completed && !treatment;
   }
 
-  const preferences = user.notification_preferences;
-  if (
-    preferences?.treatment_reminders === false ||
-    preferences?.treatment_reminders_enabled_at > item.scheduled_for
-  )
-    return false;
   const schedule = await Treatment.findOne({
     _id: item.treatment_schedule_id,
     user_id: item.user_id,

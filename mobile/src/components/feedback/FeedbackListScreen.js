@@ -14,16 +14,22 @@ import ManagerFeedbackCard, { FeedbackCard } from "./ManagerFeedbackCard";
 import FeedbackFrame, { feedbackStyles as styles, statusLabels, typeLabels } from "./FeedbackFrame";
 
 
-const typeOptions = Object.entries({ "": "Tất cả", ...typeLabels }).map(([value, label]) => ({ value, label }));
+const typeOptions = [
+  { value: "", label: "Tất cả" },
+  { value: "diagnosis_feedback", label: typeLabels.diagnosis_feedback },
+  { value: "finance_feedback", label: typeLabels.finance_feedback },
+];
 const statusOptions = Object.entries({ "": "Tất cả", ...statusLabels }).map(([value, label]) => ({ value, label }));
 
-function FeedbackFilters({ filters, onChange, children }) {
+function FeedbackFilters({ filters, onChange, children, showType = false }) {
   return <Card style={styles.card}>
     <Card.Content style={styles.group}>
       <Text variant="titleMedium">Bộ lọc</Text>
+      {showType && <>
       <Text>Loại đóng góp</Text>
       <FilterOptions options={typeOptions} value={filters.type} accessibilityLabel="Lọc theo loại đóng góp"
         onChange={value => onChange("type", value)} />
+      </>}
       <Text>Trạng thái</Text>
       <FilterOptions options={statusOptions} value={filters.status} accessibilityLabel="Lọc theo trạng thái đóng góp"
         onChange={value => onChange("status", value)} />
@@ -49,23 +55,30 @@ function ManagerFilters({ onApply }) {
   </FeedbackFilters>;
 }
 
-export default function FeedbackListScreen({ manager = false }) {
+export default function FeedbackListScreen({ reviewer }) {
   const router = useRouter();
-  const { list, finance, vip, filters, changeFilter, applyFilters: setFilters } = useFeedbackList(manager);
-  const open = id => router.push({ pathname: manager ? "/manager/feedback/[id]" : "/customer/feedback/[id]", params: { id } });
+  const { list, finance, vip, filters, changeFilter, applyFilters: setFilters } = useFeedbackList(reviewer);
+  const pathname = reviewer === "admin" ? "/admin/issues/[id]"
+    : reviewer === "manager" ? "/manager/feedback/[id]" : "/customer/feedback/[id]";
+  const open = id => router.push({ pathname, params: { id } });
+  const title = reviewer === "admin" ? "Xử lý vấn đề" : reviewer ? "Đóng góp chẩn đoán" : "Đóng góp ý kiến";
 
   return (
-    <FeedbackFrame title={manager ? "Quản lý đóng góp" : "Đóng góp ý kiến"} fallback={manager ? null : "/customer/profile"}>
+    <FeedbackFrame title={title} fallback={reviewer ? null : "/customer/profile"}>
       <FlatList data={list.loading || list.error ? [] : list.items} keyExtractor={item => item._id}
         keyboardShouldPersistTaps="handled" refreshing={list.refreshing} onRefresh={list.refresh}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.group}>
-            {manager ? <ManagerFilters onApply={setFilters} /> : <>
+            {reviewer ? <ManagerFilters onApply={setFilters} /> : <>
               <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} mode="contained" icon="plus" onPress={() => router.push(finance && !vip ? "/customer/vip" : "/customer/feedback/new")}>
-                {finance && !vip ? "Nâng VIP để gửi đóng góp" : "Tạo đóng góp"}
+                Tạo đóng góp về chẩn đoán
               </Button>
-              <FeedbackFilters filters={filters} onChange={changeFilter} />
+              <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} mode="outlined" icon="wallet-outline"
+                onPress={() => router.push("/customer/feedback/finance")}>
+                Vấn đề về ví và gói VIP
+              </Button>
+              <FeedbackFilters filters={filters} onChange={changeFilter} showType />
               <Text variant="titleMedium">Đóng góp đã gửi</Text>
             </>}
           </View>
@@ -73,7 +86,7 @@ export default function FeedbackListScreen({ manager = false }) {
         ListEmptyComponent={list.loading ? <LoadingState /> : list.error
           ? <ListError message={list.error} onRetry={list.retry} />
           : <EmptyState title={filters.type || filters.status ? "Không có đóng góp phù hợp bộ lọc." : "Chưa có đóng góp nào."} icon="chatbubble-outline" />}
-        renderItem={({ item }) => manager ? (
+        renderItem={({ item }) => reviewer ? (
           <ManagerFeedbackCard item={item} onPress={() => open(item._id)} />
         ) : (
           <FeedbackCard item={item} onPress={() => open(item._id)} />

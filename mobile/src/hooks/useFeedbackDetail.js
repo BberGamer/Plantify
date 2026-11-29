@@ -3,7 +3,7 @@ import feedbackService from "../services/feedbackService";
 import useScreenScope from "./useScreenScope";
 import getErrorMessage from "../utils/getErrorMessage";
 
-export default function useFeedbackDetail(id, manager) {
+export default function useFeedbackDetail(id, reviewer) {
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,7 +19,7 @@ export default function useFeedbackDetail(id, manager) {
     () => {
       controller.current?.abort();
     },
-    id,
+    `${reviewer || "customer"}:${id}`,
   );
 
   const load = async () => {
@@ -30,7 +30,7 @@ export default function useFeedbackDetail(id, manager) {
     setLoading(true);
     setError("");
     try {
-      const data = await feedbackService.detail(id, manager, request.signal);
+      const data = await feedbackService.detail(id, reviewer, request.signal);
       if (current() && !request.signal.aborted) setItem(data);
     } catch (failure) {
       if (current() && !request.signal.aborted)
@@ -42,7 +42,7 @@ export default function useFeedbackDetail(id, manager) {
 
   const review = useCallback(
     async (status, response) => {
-      if (!item || !manager || pending.current) return false;
+      if (!item || !reviewer || pending.current) return false;
       if (!response.trim() || response.trim().length > 1000) {
         setMessage("Vui lòng nhập nội dung phản hồi từ 1 đến 1.000 ký tự.");
         return false;
@@ -55,7 +55,7 @@ export default function useFeedbackDetail(id, manager) {
           status,
           response,
           review_count: item.review_count,
-        });
+        }, reviewer);
         if (!current()) return false;
         setItem(updated);
         setMessage("Đã lưu kết quả xử lý.");
@@ -69,7 +69,7 @@ export default function useFeedbackDetail(id, manager) {
         if (current()) setBusy(false);
       }
     },
-    [capture, id, item, manager],
+    [capture, id, item, reviewer],
   );
 
   return {

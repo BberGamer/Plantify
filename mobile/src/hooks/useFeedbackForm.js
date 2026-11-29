@@ -10,7 +10,7 @@ import feedbackService, {
 } from "../services/feedbackService";
 import getErrorMessage from "../utils/getErrorMessage";
 
-export default function useFeedbackForm(initialId) {
+export default function useFeedbackForm(initialId, financial = false) {
   const router = useRouter();
   const [reason, setReason] = useState("");
   const [images, setImages] = useState([]);
@@ -98,6 +98,7 @@ export default function useFeedbackForm(initialId) {
       requestKey.current ??= randomUUID();
       const result = await feedbackService.create({
         reason,
+        financial,
         diagnosisId: diagnosis?._id,
         images,
         key: requestKey.current,

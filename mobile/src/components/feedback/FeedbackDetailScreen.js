@@ -28,9 +28,9 @@ import FeedbackFrame, {
   typeLabels,
 } from "./FeedbackFrame";
 
-function FeedbackPhoto({ id, index, manager }) {
+function FeedbackPhoto({ id, index, reviewer }) {
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
-  const key = `${id}:${index}:${manager}:${sessionVersion}`;
+  const key = `${id}:${index}:${reviewer}:${sessionVersion}`;
   const [photo, setPhoto] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -45,7 +45,7 @@ function FeedbackPhoto({ id, index, manager }) {
           const blob = await feedbackService.image(
             id,
             index,
-            manager,
+            reviewer,
             controller.signal,
           );
           if (!current()) return;
@@ -53,7 +53,7 @@ function FeedbackPhoto({ id, index, manager }) {
           source = { uri: objectUrl };
         } else {
           source = {
-            uri: feedbackService.imageUrl(id, index, manager),
+            uri: feedbackService.imageUrl(id, index, reviewer),
             headers: { Authorization: `Bearer ${session.token}` },
           };
         }
@@ -67,7 +67,7 @@ function FeedbackPhoto({ id, index, manager }) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, index, manager, key]);
+  }, [id, index, reviewer, key]);
   if (photo?.key !== key) return <ActivityIndicator />;
   if (photo.failed) return <Text>Ảnh đóng góp không còn khả dụng.</Text>;
   return (
@@ -117,22 +117,24 @@ function ReviewPanel({ item, busy, onReview }) {
 
 export default function FeedbackDetailScreen({
   id,
-  manager = false,
+  reviewer,
   sent = false,
 }) {
   const router = useRouter();
-  const result = useFeedbackDetail(id, manager);
+  const result = useFeedbackDetail(id, reviewer);
   const [showSent, setShowSent] = useState(sent);
-  const fallback = manager ? "/manager/feedback" : "/customer/feedback";
+  const fallback = reviewer === "admin" ? "/admin/issues"
+    : reviewer ? "/manager/feedback" : "/customer/feedback";
   const pending = result.busy;
   useFormBack(
     () => (router.canGoBack() ? router.back() : router.replace(fallback)),
     pending,
   );
   const { item } = result;
+  const financial = reviewer === "admin" || item?.type === "finance_feedback";
   return (
     <FeedbackFrame
-      title="Chi tiết đóng góp"
+      title={financial ? "Chi tiết vấn đề" : "Chi tiết đóng góp"}
       fallback={fallback}
       busy={pending}
     >
@@ -154,7 +156,7 @@ export default function FeedbackDetailScreen({
                   <View style={presentation.fieldColumn}><FeedbackField label="Loại đóng góp" value={typeLabels[item.type]} /></View>
                   <View style={presentation.fieldColumn}><FeedbackField label="Thời gian gửi" value={item.created_at ? feedbackTime(item.created_at) : "Chưa có thời gian"} /></View>
                 </View>
-                {manager && <View style={presentation.fields}>
+                {reviewer && <View style={presentation.fields}>
                   <View style={presentation.fieldColumn}><FeedbackField label="Người gửi" value={item.sender?.fullName || "Tài khoản không còn khả dụng"} /></View>
                   <View style={presentation.fieldColumn}><FeedbackField label="Email người gửi" value={item.sender?.email} /></View>
                 </View>}
@@ -162,11 +164,11 @@ export default function FeedbackDetailScreen({
                   <FeedbackField label={item.reason ? "Lý do đóng góp" : "Nội dung đóng góp"} value={item.description} />
                 </View>
               </FeedbackSection>
-              {!!item.diagnosis_id && (
+              {!financial && !!item.diagnosis_id && (
                 <LinkedFeedbackHistory
                   key={item._id}
                   history={item.diagnosis}
-                  managerFeedbackId={manager ? item._id : undefined}
+                  managerFeedbackId={reviewer === "manager" ? item._id : undefined}
                 />
               )}
               <FeedbackSection title="Ảnh đính kèm" icon="images-outline">
@@ -174,22 +176,22 @@ export default function FeedbackDetailScreen({
                 {Array.from({ length: item.image_count }, (_, index) => (
                   <View key={`${item._id}:${index}`} style={presentation.field}>
                     <Text style={presentation.label}>Ảnh {index + 1}</Text>
-                    <FeedbackPhoto id={item._id} index={index} manager={manager} />
+                    <FeedbackPhoto id={item._id} index={index} reviewer={reviewer} />
                   </View>
                 ))}
                 {!item.image_count && <Text style={presentation.hint}>Không có ảnh đính kèm.</Text>}
               </FeedbackSection>
               {item.status !== "pending" && (
-                <FeedbackSection title="Phản hồi của quản lý" icon="chatbubble-ellipses-outline"
+                <FeedbackSection title={financial ? "Phản hồi của Admin" : "Phản hồi của quản lý"} icon="chatbubble-ellipses-outline"
                   action={<FeedbackStatusBadge status={item.status} />}>
-                  {item.status === "accepted" && !manager && (
+                  {item.status === "accepted" && !reviewer && !financial && (
                     <Text>Chúng tôi đã tiếp nhận và xem xét cho sử dụng ảnh để cải thiện mô hình AI.</Text>
                   )}
                   <View style={presentation.description}><FeedbackField label="Nội dung phản hồi" value={item.response} /></View>
                   {!!item.reviewed_at && <FeedbackField label="Thời gian xử lý" value={feedbackTime(item.reviewed_at)} />}
                 </FeedbackSection>
               )}
-              {manager && (
+              {reviewer && (
                 <>
                   <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button}
                     icon="refresh"
@@ -214,7 +216,7 @@ export default function FeedbackDetailScreen({
                             title={`Lần xử lý ${item.review_history.length - index}`} icon="time-outline"
                             action={<FeedbackStatusBadge status={entry.status} />}>
                             <View style={presentation.fields}>
-                              <View style={presentation.fieldColumn}><FeedbackField label="Người xử lý" value={entry.manager_name || "Quản lý"} /></View>
+                              <View style={presentation.fieldColumn}><FeedbackField label="Người xử lý" value={entry.reviewer_name || entry.manager_name || (financial ? "Admin" : "Quản lý")} /></View>
                               <View style={presentation.fieldColumn}><FeedbackField label="Thời gian xử lý" value={entry.reviewed_at ? feedbackTime(entry.reviewed_at) : "Chưa có thời gian"} /></View>
                             </View>
                             <View style={presentation.description}><FeedbackField label="Nội dung phản hồi" value={entry.response} /></View>
