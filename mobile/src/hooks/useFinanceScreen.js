@@ -60,7 +60,10 @@ export default function useFinanceScreen(admin, section) {
       return;
     }
     let ok;
-    if (dialog.plan) ok = await f.run("purchase", { plan: dialog.plan.code });
+    if (dialog.plan) ok = await f.run("purchase", {
+      plan: dialog.plan.code,
+      plan_revision: dialog.plan.revision ?? 0,
+    });
     else if (dialog.adjust)
       ok = await f.run("adjust", {
         user_id: customer?._id,

@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const withTransactionResult = require("../utils/transaction-result");
 const User = require("../models/user.model");
+const VipPlan = require("../models/vipPlan.model");
 const {
   TopupOrder: Order,
   WalletTransaction: Ledger,
@@ -102,7 +103,7 @@ async function summary(userId) {
     isproaccount: active,
     vip_plan: user.vip_plan || null,
     vip_expires_at: user.vip_expires_at || null,
-    plans: PLANS,
+    plans: await listPlans(),
     payment_configured: Boolean(
       bank().bank_code &&
       bank().account_number &&
@@ -144,10 +145,60 @@ async function createTopup(userId, input) {
     return presentOrder(order);
   });
 }
-async function purchase(userId, input) {
-  v.fields(input, ["plan", "request_key"]);
-  const plan = PLANS.find((p) => p.code === input.plan);
+function planCode(code) {
+  const plan = PLANS.find((entry) => entry.code === code);
   if (!plan) v.fail("Gói VIP không hợp lệ.", "plan");
+  return plan;
+}
+
+function presentPlan(defaultPlan, saved) {
+  return saved
+    ? { code: defaultPlan.code, name: saved.name, price: saved.price, days: saved.days, revision: saved.revision }
+    : { ...defaultPlan, revision: 0 };
+}
+
+async function listPlans() {
+  const saved = await VipPlan.find({ _id: { $in: PLANS.map((plan) => plan.code) } }).lean();
+  const byCode = new Map(saved.map((plan) => [plan._id, plan]));
+  return PLANS.map((plan) => presentPlan(plan, byCode.get(plan.code)));
+}
+
+async function updatePlan(code, input) {
+  const defaultPlan = planCode(code);
+  v.fields(input, ["name", "price", "days", "revision"]);
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  if (!name || name.length > 80) v.fail("Tên gói phải có từ 1 đến 80 ký tự.", "name");
+  if (!Number.isSafeInteger(input.price) || input.price < 1 || input.price > 10000000)
+    v.fail("Giá gói phải là số nguyên từ 1 đến 10.000.000 VND.", "price");
+  if (!Number.isSafeInteger(input.days) || input.days < 1 || input.days > 3650)
+    v.fail("Thời hạn gói phải là số nguyên từ 1 đến 3.650 ngày.", "days");
+  if (!Number.isSafeInteger(input.revision) || input.revision < 0)
+    v.fail("Phiên bản gói không hợp lệ.", "revision");
+
+  const fields = { name, price: input.price, days: input.days };
+  const conflict = () => fail("VIP_PLAN_CHANGED", "Gói VIP đã thay đổi. Vui lòng mở lại và kiểm tra thông tin mới.");
+  try {
+    const saved = input.revision === 0
+      ? await VipPlan.create({ _id: code, ...fields, revision: 1 })
+      : await VipPlan.findOneAndUpdate(
+          { _id: code, revision: input.revision },
+          { $set: fields, $inc: { revision: 1 } },
+          { new: true },
+        ).lean();
+    if (!saved) conflict();
+    return presentPlan(defaultPlan, saved);
+  } catch (error) {
+    if (error.code === 11000) conflict();
+    throw error;
+  }
+}
+
+async function purchase(userId, input) {
+  v.fields(input, ["plan", "request_key", "plan_revision"]);
+  const defaultPlan = planCode(input.plan);
+  const revision = input.plan_revision ?? 0;
+  if (!Number.isSafeInteger(revision) || revision < 0)
+    v.fail("Phiên bản gói không hợp lệ.", "plan_revision");
   const key = `purchase_${v.key(input.request_key)}`;
   return transaction(async (session) => {
     const user = await account(userId, session);
@@ -156,12 +207,16 @@ async function purchase(userId, input) {
       request_key: key,
     }).session(session);
     if (existing) {
-      if (existing.type !== "purchase" || existing.plan !== plan.code)
+      if (existing.type !== "purchase" || existing.plan !== defaultPlan.code)
         fail("IDEMPOTENCY_CONFLICT", "Mã yêu cầu đã được sử dụng.");
       return existing;
     }
     if (!Number.isSafeInteger(user.balance ?? 0) || user.balance < 0)
       fail("BALANCE_LIMIT", "Số dư hiện tại không hợp lệ.");
+    const saved = await VipPlan.findById(defaultPlan.code).session(session).lean();
+    const plan = presentPlan(defaultPlan, saved);
+    if (revision !== plan.revision)
+      fail("VIP_PLAN_CHANGED", "Giá hoặc thời hạn gói đã thay đổi. Vui lòng kiểm tra gói và xác nhận lại.");
     if ((user.balance ?? 0) < plan.price)
       fail("INSUFFICIENT_BALANCE", "Số dư không đủ. Vui lòng nạp tiền.");
     const expires = vipExpiry(
@@ -531,6 +586,8 @@ async function orderDetail(userId, id) {
 }
 module.exports = {
   expireTopups,
+  listPlans,
+  updatePlan,
   summary,
   createTopup,
   purchase,

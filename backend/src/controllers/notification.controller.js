@@ -12,7 +12,7 @@ const handle = (action) => async (req, res, next) => {
 
 const User = require("../models/user.model");
 
-function events(req, res, key = req.user.id) {
+function events(req, res, key = req.user.id, extraKey) {
   res.set({
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache, no-transform",
@@ -23,6 +23,7 @@ function events(req, res, key = req.user.id) {
   };
   const changed = () => write("data: changed\n\n");
   const unsubscribe = service.subscribe(key, changed);
+  const unsubscribeExtra = extraKey ? service.subscribe(extraKey, changed) : null;
   const heartbeat = setInterval(() => write(": heartbeat\n\n"), 15000);
   const expiration = setTimeout(
     () => res.end(),
@@ -30,6 +31,7 @@ function events(req, res, key = req.user.id) {
   );
   res.once("close", () => {
     unsubscribe();
+    unsubscribeExtra?.();
     clearInterval(heartbeat);
     clearTimeout(expiration);
   });
@@ -54,7 +56,8 @@ module.exports = {
       }
       events(req, res, user.role === "customer"
         ? `update:${topic}:customer:${req.user.id}`
-        : `update:${topic}:${user.role}`);
+        : `update:${topic}:${user.role}`,
+        topic === "finance" && user.role === "customer" ? "update:finance:catalog" : undefined);
     } catch (error) {
       next(error);
     }
