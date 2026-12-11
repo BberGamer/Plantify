@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
+import useAuthStore from "../../store/authStore";
 import notifications from "../services/notificationService";
 import service from "../services/financeService";
 import useScreenScope from "./useScreenScope";
@@ -7,34 +8,34 @@ import getErrorMessage from "../utils/getErrorMessage";
 import { getSessionContext, isSessionCurrent } from "../services/sessionAccess";
 
 export function useFinanceSummary(enabled = true) {
-  const [summary, setSummary] = useState(null);
+  const version = useAuthStore((state) => state.sessionVersion);
+  const [state, setState] = useState(null);
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) return;
       let active = true;
+      let request = 0;
       const origin = getSessionContext();
-      setSummary(null);
-      const refresh = () => {
-        if (enabled)
-          service
-            .summary()
-            .then((value) => {
-              if (active && isSessionCurrent(origin)) setSummary(value);
-            })
-            .catch(() => {
-              if (active && isSessionCurrent(origin)) setSummary(null);
-            });
+      const refresh = async () => {
+        const id = ++request;
+        try {
+          const summary = await service.summary();
+          if (active && id === request && isSessionCurrent(origin)) setState({ version, summary });
+        } catch {
+          // Giữ dữ liệu của phiên hiện tại để lần đồng bộ sau cập nhật lại.
+        }
       };
       refresh();
-      const unsubscribe = enabled ? notifications.subscribe(origin, refresh, "finance") : null;
+      const unsubscribe = notifications.subscribe(origin, refresh, "finance");
       const timer = setInterval(refresh, 60000);
       return () => {
         active = false;
         clearInterval(timer);
         unsubscribe?.();
       };
-    }, [enabled]),
+    }, [enabled, version]),
   );
-  return summary;
+  return enabled && state?.version === version ? state.summary : null;
 }
 
 export default function useFinance(admin = false, section = "history") {
