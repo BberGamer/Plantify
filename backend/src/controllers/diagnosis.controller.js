@@ -18,6 +18,7 @@ const analyze =
         identification,
         userId: req.user.id,
         userPlantId: req.query.user_plant_id,
+        scanRequest: { key: req.get("Idempotency-Key") },
       });
       if (!controller.signal.aborted && !res.destroyed)
         return success(res, data.message, data);

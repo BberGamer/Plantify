@@ -4,5 +4,5 @@ const authorizeActiveCustomer = require("../middlewares/garden.middleware");
 const { uploadDiagnosisPhoto } = require("../middlewares/diagnosis-upload.middleware");
 const { identify } = require("../controllers/diagnosis.controller");
 
-router.post("/", authenticate, authorizeActiveCustomer, require("../middlewares/vip.middleware"), uploadDiagnosisPhoto, identify);
+router.post("/", authenticate, authorizeActiveCustomer, uploadDiagnosisPhoto, identify);
 module.exports = router;

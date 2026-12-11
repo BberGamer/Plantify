@@ -25,7 +25,7 @@ async function requireVip(req, res, next) {
       throw new AppError(
         "VIP_REQUIRED",
         403,
-        "Chẩn đoán và nhận diện AI chỉ dành cho tài khoản VIP còn hạn.",
+        "Tính năng này cần gói VIP còn hạn.",
       );
     next();
   } catch (error) {

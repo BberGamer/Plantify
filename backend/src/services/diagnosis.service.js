@@ -13,6 +13,7 @@ const {
 const validate = require("../validators/common");
 const diagnosisPhotos = require("../integrations/diagnosis-photo.service");
 const { sampleCatalogImages } = require("./catalog-photo.service");
+const { beginScan, saveScan } = require("./scan-quota.service");
 
 // Mục đích: Tạo lỗi kết quả model không hợp lệ.
 // Cách chạy: Trả AppError 502 khi dữ liệu không khớp hợp đồng hoặc taxonomy.
@@ -499,11 +500,17 @@ const checkCancellation = (signal) => {
 };
 
 const historyFields =
-  "result_kind plant_id disease_id is_healthy status created_at image confidence predictions plan_selections";
-const historyPredictions = (row) => row.predictions?.map((candidate, index) => ({
+  "result_kind plant_id disease_id is_healthy status created_at image confidence predictions plan_selections treatment_candidates";
+const historyPredictions = (row, detail) => row.predictions?.map((candidate, index) => ({
   rank: index + 1,
   title: candidate.title,
   confidence: candidate.confidence,
+  ...(detail ? {
+    plant_id: candidate.plant_id ? String(candidate.plant_id) : null,
+    disease_id: candidate.disease_id ? String(candidate.disease_id) : null,
+    treatment_available: Boolean(candidate.disease_id && (row.treatment_candidates ?? [row]).some((entry) =>
+      String(entry.plant_id) === String(candidate.plant_id) && String(entry.disease_id) === String(candidate.disease_id))),
+  } : {}),
 }));
 const historySelections = (row, predictions) => ["care", "treatment"].flatMap((kind) => {
   const selection = row.plan_selections?.[kind];
@@ -511,7 +518,7 @@ const historySelections = (row, predictions) => ["care", "treatment"].flatMap((k
   return candidate ? [{ kind, ...candidate, saved_at: selection.saved_at }] : [];
 });
 const historyItem = (row, detail = false) => {
-  const predictions = historyPredictions(row);
+  const predictions = historyPredictions(row, detail);
   return {
     _id: String(row._id),
     created_at: row.created_at || null,
@@ -712,6 +719,8 @@ const createDiagnosisService = ({
       if (!await UserPlant.exists({ _id: options.userPlantId, user_id: options.userId, archived_at: null }))
         throw new AppError("GARDEN_PLANT_NOT_FOUND", 404, "Không tìm thấy cây trong vườn.");
     }
+    const access = options.scanRequest ? await beginScan(diagnosisModel, options.userId, photo, options) : null;
+    if (access?.replay) return access.replay;
     const config = configProvider(process.env, {
       identification: options.identification === true,
     });
@@ -723,6 +732,7 @@ const createDiagnosisService = ({
     );
     checkCancellation(options.signal);
     const details = {
+      ...access?.quota,
       result_kind: options.identification === true ? "plant" : "disease",
       input_check: { ...data.input_check, active: true },
       thresholds: { ...config.thresholds },
@@ -837,10 +847,12 @@ const createDiagnosisService = ({
         disease_id: candidate.disease_id ?? null,
       }));
       let savedPhoto;
+      const discardPhoto = () => photoStorage.remove(savedPhoto).catch(() =>
+        console.error("[Diagnosis] Không dọn được ảnh chưa lưu lịch sử."));
       try {
         savedPhoto = await photoStorage.save(photo);
         checkCancellation(options.signal);
-        const saved = await diagnosisModel.create({
+        const row = {
           result_kind: result.result_kind,
           user_id: options.userId,
           user_plant_id: options.userPlantId,
@@ -870,22 +882,33 @@ const createDiagnosisService = ({
             ...savedPhoto,
           },
           processing_ms: data.processing_ms,
-        });
+        };
+        let saved;
+        if (access) {
+          const recording = await saveScan(diagnosisModel, row, access.request, () => checkCancellation(options.signal));
+          if (recording.replay) {
+            await discardPhoto();
+            return recording.replay;
+          }
+          saved = recording.saved;
+          Object.assign(result, recording.quota);
+        } else {
+          saved = await diagnosisModel.create(row);
+        }
         result.history_id = String(saved._id);
         if (!isPlant && (!prediction.is_healthy || treatmentCandidates.length))
           result.diagnosis_id = String(saved._id);
       } catch (error) {
-        if (savedPhoto)
-          await photoStorage
-            .remove(savedPhoto)
-            .catch(() =>
-              console.error("[Diagnosis] Không dọn được ảnh chưa lưu lịch sử."),
-            );
+        if (savedPhoto && !error.hasErrorLabel?.("UnknownTransactionCommitResult")) await discardPhoto();
         if (
           [
             "REQUEST_ABORTED",
             "DIAGNOSIS_PHOTO_NOT_CONFIGURED",
             "DIAGNOSIS_PHOTO_STORAGE_UNAVAILABLE",
+            "FREE_SCAN_LIMIT_REACHED",
+            "IDEMPOTENCY_CONFLICT",
+            "FORBIDDEN",
+            "VALIDATION_ERROR",
           ].includes(error.code)
         )
           throw error;

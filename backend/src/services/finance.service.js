@@ -7,7 +7,7 @@ const {
   WalletTransaction: Ledger,
   PaymentEvent: Event,
 } = require("../models/finance.model");
-const { PLANS, isVip, vipExpiry } = require("../utils/vip");
+const { PLANS, isVip, scanQuota, vipExpiry } = require("../utils/vip");
 const v = require("../validators/finance.validator");
 const common = require("../validators/common");
 const AppError = require("../utils/app-error");
@@ -89,7 +89,7 @@ async function summary(userId) {
     _id: userId,
     role: "customer",
     status: true,
-  }).lean();
+  }).select("+free_scan_used").lean();
   if (!user) fail("FORBIDDEN", "Tài khoản không khả dụng.", 403);
   const active = isVip(user);
   // Đồng bộ cờ hết hạn có điều kiện; không ghi đè lần gia hạn đồng thời.
@@ -103,6 +103,7 @@ async function summary(userId) {
     isproaccount: active,
     vip_plan: user.vip_plan || null,
     vip_expires_at: user.vip_expires_at || null,
+    ...scanQuota(user),
     plans: await listPlans(),
     payment_configured: Boolean(
       bank().bank_code &&

@@ -56,7 +56,9 @@ const ERROR_MESSAGES = {
   FEEDBACK_REVIEW_CHANGED:
     "Đóng góp đã được cập nhật. Hãy tải lại trước khi xử lý.",
   VIP_REQUIRED:
-    "Nhận diện và chẩn đoán AI cần gói VIP còn hạn. Hãy vào Tài khoản → Tài khoản VIP để mua hoặc gia hạn gói.",
+    "Tính năng này cần gói VIP còn hạn.",
+  FREE_SCAN_LIMIT_REACHED:
+    "Bạn đã dùng hết 5 lượt miễn phí. Hãy xem gói VIP để tiếp tục quét.",
   CHAT_RETRIEVAL_UNAVAILABLE:
     "Chưa thể tra cứu kiến thức Plantify. Vui lòng thử lại sau.",
   NOTIFICATION_NOT_FOUND:

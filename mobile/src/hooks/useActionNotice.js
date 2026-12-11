@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import getErrorMessage from "../utils/getErrorMessage";
 import useScreenScope from "./useScreenScope";
 
-const VIP_CODES = new Set(["FAVORITE_LIMIT_REACHED", "GARDEN_LIMIT_REACHED", "VIP_REQUIRED", "FEEDBACK_VIP_REQUIRED"]);
+const VIP_CODES = new Set(["FAVORITE_LIMIT_REACHED", "GARDEN_LIMIT_REACHED", "FREE_SCAN_LIMIT_REACHED", "VIP_REQUIRED", "FEEDBACK_VIP_REQUIRED"]);
 
 // Thao tác gọi trực tiếp khi có kết quả; không tự mở lại popup theo render/effect.
 export default function useActionNotice() {

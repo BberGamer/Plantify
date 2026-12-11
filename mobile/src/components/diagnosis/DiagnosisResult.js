@@ -12,6 +12,9 @@ export default function DiagnosisResult({
   onRetake,
   onImageError,
   onCreatePlan,
+  onAddPlant,
+  addingPlant,
+  vip,
   onOpenCatalog,
   onOpenHistory,
   allowedPlantId,
@@ -106,11 +109,23 @@ export default function DiagnosisResult({
                   Chưa có mục tương ứng trong danh mục.
                 </Text>
               )}
+              {!!candidate.plant_id && (
+                <Button
+                  style={componentStyles.buttonShape}
+                  contentStyle={componentStyles.button}
+                  mode="outlined"
+                  icon="plus"
+                  disabled={addingPlant}
+                  onPress={() => onAddPlant(candidate.plant_id)}
+                >
+                  Thêm vào vườn
+                </Button>
+              )}
               {canCreatePlan(candidate) && (
                 <RadioButton.Item
                   value={String(index)}
                   label={
-                    isDisease
+                    !vip ? "Chọn để xem yêu cầu VIP" : isDisease
                       ? "Chọn để tạo phác đồ"
                       : "Chọn để tạo lịch chăm sóc"
                   }
@@ -137,7 +152,7 @@ export default function DiagnosisResult({
             disabled={!canCreatePlan(selected)}
             onPress={() => onCreatePlan(selected, selectedIndex + 1)}
           >
-            {selected?.disease_id
+            {selected && !vip ? "Xem quyền lợi VIP" : selected?.disease_id
               ? "Tạo phác đồ điều trị"
               : selected
                 ? "Tạo lịch chăm sóc"
