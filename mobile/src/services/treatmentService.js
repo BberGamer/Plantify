@@ -46,9 +46,10 @@ const treatmentService = {
     return response.data;
   },
 
-  completeTask: async (scheduleId, taskId) => {
+  completeTask: async (scheduleId, taskId, step) => {
     const response = await api.patch(
-      `/treatments/schedules/${scheduleId}/tasks/${taskId}/complete`,
+      `/treatments/schedules/${scheduleId}/tasks/${taskId}/${step ? "complete-step" : "complete"}`,
+      step,
     );
     return response.data;
   },

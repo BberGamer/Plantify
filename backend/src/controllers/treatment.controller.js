@@ -45,6 +45,11 @@ module.exports = {
       treatment.completeTask(req.user.id, req.params.id, req.params.taskId),
     "Hoàn thành công việc điều trị thành công.",
   ),
+  completeTaskStep: handle(
+    (req) =>
+      treatment.completeTaskStep(req.user.id, req.params.id, req.params.taskId, req.body),
+    "Đã cập nhật tiến độ điều trị.",
+  ),
   editTask: handle(
     (req) =>
       treatment.editTask(

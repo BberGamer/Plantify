@@ -80,6 +80,7 @@ const treatmentTaskSchema = new mongoose.Schema(
       default: "",
     },
     status: { type: String, enum: TASK_STATUSES, default: "pending" },
+    completed_step_count: { type: Number, min: 0, default: 0, validate: Number.isInteger },
     completed_at: { type: Date, default: null },
   },
   { _id: true, id: false },

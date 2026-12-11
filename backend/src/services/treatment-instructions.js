@@ -26,12 +26,13 @@ const dailySteps = (instruction) => [
   ...instruction.matchAll(/^[ \t]*Bước[ \t]+(\d+):[ \t]*(\S[^\r\n]*)/gim),
 ];
 
-function withDailySteps(instruction) {
+function withDailySteps(instruction, recordingStep) {
   const steps = dailySteps(instruction);
   if (steps.length !== 1 || steps[0][1] !== "1") return instruction;
   const [line, , method] = steps[0];
   const actions = method.trim().split(/;\s+/u).filter(Boolean);
-  if (actions.length === 1) actions.push("Ghi lại kết quả sau khi thực hiện.");
+  if (actions.length === 1)
+    actions.push(typeof recordingStep === "string" && recordingStep ? recordingStep : "Ghi lại kết quả sau khi thực hiện.");
   return instruction.replace(line, () => actions.map((action, index) =>
     `Bước ${index + 1}: ${action[0].toLocaleUpperCase("vi-VN")}${action.slice(1)}`,
   ).join("\n"));
@@ -55,11 +56,11 @@ function formatTreatmentInstruction(instruction) {
       (_, value) => `Kết quả cần đạt: ${shortOutcomes.get(value.trim()) || value.trim()}`);
 }
 
-function presentTreatmentInstruction(instruction) {
+function presentTreatmentInstruction(instruction, recordingStep) {
   const formatted = formatTreatmentInstruction(instruction);
   if (!/^Tưới nước:/im.test(formatted) || !/^Phân bón:/im.test(formatted) || !dailySteps(formatted).length)
     return formatted;
-  const expanded = withDailySteps(formatted);
+  const expanded = withDailySteps(formatted, recordingStep);
   return /^Kết quả cần đạt:/im.test(expanded) ? expanded
     : `${expanded.trimEnd()}\nKết quả cần đạt: Có ghi nhận kết quả trong ngày.`;
 }

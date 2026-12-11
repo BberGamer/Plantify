@@ -11,6 +11,7 @@ export default function AddGardenPlantScreen() {
   const followUp = plantId && returnTo === "treatmentPreview" && diseaseId
     ? {
         pathname: "/customer/treatments/preview",
+        dismissToPreview: true,
         params: {
           diseaseId,
           plantId,
