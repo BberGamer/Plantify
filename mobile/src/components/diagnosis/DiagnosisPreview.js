@@ -15,6 +15,7 @@ export default function DiagnosisPreview({
   onPickPhoto,
   onImageError,
   onAnalyze,
+  onUpgrade,
   identification = false,
 }) {
   const imageRatio =
@@ -54,12 +55,12 @@ export default function DiagnosisPreview({
       <Button
         contentStyle={componentStyles.button}
         mode="contained"
-        onPress={onAnalyze}
+        onPress={onUpgrade || onAnalyze}
         loading={analyzing}
-        disabled={busy || imageInvalid}
+        disabled={busy || (!onUpgrade && imageInvalid)}
         style={[styles.resultButton, componentStyles.buttonShape]}
       >
-        {analyzing
+        {onUpgrade ? "Xem gói VIP" : analyzing
           ? "Đang phân tích ảnh…"
           : identification
             ? "Nhận diện cây"

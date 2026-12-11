@@ -99,6 +99,8 @@ const candidateValid = (item) =>
 // Kiểm tra hợp đồng để render an toàn; không tính lại ngưỡng, margin hoặc trạng thái.
 export function validateResponse(envelope) {
   const data = envelope?.data;
+  if (envelope?.success === true && data?.replayed === true && data.history_id && optionalId(data.history_id))
+    return envelope;
   const legacyStates = {
     identified: "accepted",
     uncertain: "uncertain",
@@ -259,6 +261,7 @@ export default {
       signal,
       identification = false,
       userPlantId,
+      requestKey,
     } = {},
   ) {
     if (!photo || !text(photo.uri)) invalid("DIAGNOSIS_INVALID_PHOTO");
@@ -328,7 +331,7 @@ export default {
           sessionContext,
           params: userPlantId ? { user_plant_id: userPlantId } : undefined,
           timeout: 100000,
-          headers: { "Content-Type": null },
+          headers: { "Content-Type": null, "Idempotency-Key": requestKey },
         },
       );
     } catch (error) {

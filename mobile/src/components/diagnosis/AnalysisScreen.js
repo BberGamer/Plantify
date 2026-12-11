@@ -21,6 +21,8 @@ import useDiagnosisCapture from "../../hooks/useDiagnosisCapture";
 import useFormBack from "../../hooks/useFormBack";
 import useDiagnosis from "../../hooks/useDiagnosis";
 import useScreenScope from "../../hooks/useScreenScope";
+import useAddScannedPlant from "../../hooks/useAddScannedPlant";
+import { useFinanceSummary } from "../../hooks/useFinance";
 import gardenService from "../../services/gardenService";
 import getErrorMessage from "../../utils/getErrorMessage";
 
@@ -94,6 +96,16 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
     identificationMode,
     gardenPlant?._id,
   );
+  const finance = useFinanceSummary();
+  const vip = Boolean(finance?.isproaccount && Date.parse(finance.vip_expires_at) > Date.now());
+  const limit = finance?.free_scan_limit;
+  const summaryRemaining = finance?.free_scan_remaining;
+  const remaining = Number.isInteger(summaryRemaining)
+    ? Math.min(summaryRemaining, diagnosis.scanRemaining ?? summaryRemaining)
+    : diagnosis.scanRemaining;
+  const quotaVisible = !vip && Number.isInteger(limit) && Number.isInteger(remaining);
+  const noScans = !vip && remaining === 0 && !diagnosis.canRetry;
+  const addPlant = useAddScannedPlant({ vip, showLimit: diagnosis.showLimit, contextKey: diagnosis.result });
   const autoAttempted = useRef(false);
   const [linkedPlantId, setLinkedPlantId] = useState("");
   const [candidateToLink, setCandidateToLink] = useState(null);
@@ -107,15 +119,15 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
   const showCapture = !photo || failedAvatar;
   const feedbackHistoryId =
     diagnosis.result?.history_id ?? diagnosis.result?.diagnosis_id;
-  const busy = capture.busy || diagnosis.busy || linking;
+  const busy = capture.busy || diagnosis.busy || linking || addPlant.adding;
   const onImageError = usingAvatar ? undefined : diagnosis.onImageError;
 
   useEffect(() => {
-    if (usingAvatar && !autoAttempted.current) {
+    if (usingAvatar && vip && !autoAttempted.current) {
       autoAttempted.current = true;
       void diagnosis.analyze();
     }
-  }, [usingAvatar, diagnosis.analyze]);
+  }, [usingAvatar, vip, diagnosis.analyze]);
 
   const retake = () => {
     if (operationLock.current) return;
@@ -199,6 +211,7 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
   };
 
   const choosePlan = (candidate, rank) => {
+    if (!vip) return diagnosis.showLimit({ code: "VIP_REQUIRED" });
     if (gardenPlant && !allowedPlantId) {
       setLinkError("");
       setCandidateToLink({ candidate, rank });
@@ -206,6 +219,11 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
   };
 
   async function confirmLink() {
+    if (!vip) {
+      setCandidateToLink(null);
+      diagnosis.showLimit({ code: "VIP_REQUIRED" });
+      return;
+    }
     const choice = candidateToLink;
     const diagnosisId = diagnosis.result?.history_id;
     if (!choice || !diagnosisId || operationLock.current || !scope.isActive()) return;
@@ -265,6 +283,16 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {quotaVisible && (
+            <View style={styles.guide}>
+              <Text style={styles.guideText} accessibilityLiveRegion="polite">
+                Còn {remaining}/{limit} lượt miễn phí
+              </Text>
+              {noScans && (showCapture || showResult) ? (
+                <Button onPress={() => router.push("/customer/vip")}>Xem gói VIP</Button>
+              ) : null}
+            </View>
+          )}
           {showCapture && (
             <View style={styles.guide}>
               <Ionicons
@@ -293,6 +321,9 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
               onRetake={retake}
               onImageError={onImageError}
               onCreatePlan={choosePlan}
+              onAddPlant={addPlant.add}
+              addingPlant={addPlant.adding}
+              vip={vip}
               allowedPlantId={allowedPlantId}
               onOpenCatalog={(candidate) =>
                 router.push({
@@ -322,6 +353,7 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
               onPickPhoto={capture.pickPhoto}
               onImageError={onImageError}
               onAnalyze={diagnosis.analyze}
+              onUpgrade={noScans ? () => router.push("/customer/vip") : undefined}
               identification={identificationMode}
             />
           ) : (
@@ -343,7 +375,7 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
               }
             />
           )}
-          {!!feedbackHistoryId && (
+          {!!feedbackHistoryId && vip && (
             <Button
               style={componentStyles.buttonShape}
               contentStyle={componentStyles.button}
@@ -360,13 +392,13 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
               Đóng góp ý kiến
             </Button>
           )}
-          {!!(diagnosis.error || capture.error) && (
+          {!!(diagnosis.error || capture.error || addPlant.error) && (
             <Text
               style={styles.error}
               accessibilityRole="alert"
               accessibilityLiveRegion="polite"
             >
-              {diagnosis.error || capture.error}
+              {diagnosis.error || capture.error || addPlant.error}
             </Text>
           )}
         </ScrollView>

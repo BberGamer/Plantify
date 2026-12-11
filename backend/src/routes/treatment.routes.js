@@ -4,6 +4,7 @@ const {
   authorizeManager,
 } = require("../middlewares/auth.middleware");
 const authorizeCustomer = require("../middlewares/garden.middleware");
+const requireVip = require("../middlewares/vip.middleware");
 const controller = require("../controllers/treatment.controller");
 
 router.use(authenticate);
@@ -24,9 +25,9 @@ router.patch(
 );
 
 router.use(authorizeCustomer);
-router.post("/preview", controller.preview);
+router.post("/preview", requireVip, controller.preview);
 router.get("/protocols", controller.protocols);
-router.post("/schedules", controller.generate);
+router.post("/schedules", requireVip, controller.generate);
 router.get("/schedules/:id", controller.detail);
 router.post("/schedules/:id/activate", controller.activate);
 router.patch("/schedules/:id/tasks/:taskId", controller.editTask);
