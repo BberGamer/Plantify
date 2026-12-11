@@ -13,6 +13,9 @@ import GardenTreatmentCard from "../../../src/components/treatments/GardenTreatm
 import TreatmentHeader from "../../../src/components/treatments/TreatmentHeader";
 import ListError from "../../../src/components/common/ListError";
 import useGardenPlant from "../../../src/hooks/useGardenPlant";
+import ActionNoticeDialog from "../../../src/components/common/ActionNoticeDialog";
+import useActionNotice from "../../../src/hooks/useActionNotice";
+import { useFinanceSummary } from "../../../src/hooks/useFinance";
 import { colors, radius, spacing, typography } from "../../../src/theme";
 
 export default function PlantListScreen() {
@@ -20,9 +23,13 @@ export default function PlantListScreen() {
   const plantId = typeof routePlantId === "string" ? routePlantId : "";
   const detail = useGardenPlant(plantId);
   const router = useRouter();
+  const notice = useActionNotice();
+  const finance = useFinanceSummary();
+  const vip = Boolean(finance?.isproaccount && Date.parse(finance.vip_expires_at) > Date.now());
   const plant = detail.plant;
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <TreatmentHeader title="Chi tiết cây trong vườn" onBack={() => router.back()} />
+    <ActionNoticeDialog {...notice.dialogProps} />
     {detail.loading ? <LoadingState style={{ flex: 1 }} message="Đang tải thông tin cây..." /> : detail.error || !plant ? <View style={styles.center}><ListError message={detail.error || "Không tìm thấy cây."} onRetry={detail.retry} /></View> : <ScrollView contentContainerStyle={styles.content}>
       {plant.display_image_url ? <Image source={{ uri: plant.display_image_url }} style={styles.image} /> : <View style={[styles.image, styles.placeholder]}><Ionicons name="leaf-outline" size={48} color={colors.primaryLight} /></View>}
       <SectionCard title="Thông tin cây" icon="leaf-outline">
@@ -34,7 +41,9 @@ export default function PlantListScreen() {
         )}
         {!!plant.plant_id && !plant.archived_at && !plant.active_treatment && (
           <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} mode="outlined" icon="calendar-plus"
-            onPress={() => router.push({ pathname: "/customer/care-generate", params: { plantId: plant.plant_id, userPlantId: plantId } })}>
+            onPress={() => vip
+              ? router.push({ pathname: "/customer/care-generate", params: { plantId: plant.plant_id, userPlantId: plantId } })
+              : notice.showLimit({ code: "VIP_REQUIRED" })}>
             Tạo lịch chăm sóc tự động
           </Button>
         )}
