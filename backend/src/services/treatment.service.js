@@ -18,7 +18,7 @@ const Notification = require("../models/notification.model");
 const validate = require("../validators/treatment.validator");
 const v = require("../validators/common");
 const treatmentAI = require("./treatment-ai.service");
-const { presentTreatmentInstruction, compactTreatmentNote } = require("./treatment-instructions");
+const { dailySteps, presentTreatmentInstruction, compactTreatmentNote } = require("./treatment-instructions");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const terminalStatuses = ["recovered", "failed", "cancelled"];
@@ -228,7 +228,7 @@ const presentSchedule = async (schedule, session) => {
     stages: value.protocol_snapshot.stages.map((stage) => ({
       ...stage,
       _id: String(stage.source_stage_id || `stage-${stage.order}`),
-      instructions: stage.instructions.map(presentTreatmentInstruction),
+      instructions: stage.instructions.map((instruction) => presentTreatmentInstruction(instruction)),
       important_note: compactTreatmentNote(stage.important_note, safetyGuidelines),
     })),
     task_progress: value.tasks.map((task) => ({
@@ -575,29 +575,64 @@ const activateSchedule = async (userId, scheduleId) => {
   }
 };
 
-const completeTask = async (userId, scheduleId, taskId) => {
+const completeTaskStep = (userId, scheduleId, taskId, input) => {
+  const { step, instruction } = v.object(input);
+  if (!Number.isSafeInteger(step) || step < 1)
+    v.invalid("step", "Bước điều trị phải là số nguyên dương.");
+  return completeTask(userId, scheduleId, taskId, step, v.text(instruction, "instruction"));
+};
+
+const completeTask = async (userId, scheduleId, taskId, step, instruction) => {
   v.id(userId, "user_id");
   v.id(scheduleId, "schedule_id");
   v.id(taskId, "task_id");
   return withTransactionResult(async (session) => {
     const now = new Date();
-    const schedule = await TreatmentSchedule.findOneAndUpdate(
-      {
-        _id: scheduleId,
-        user_id: userId,
-        status: "in_progress",
-        tasks: {
-          $elemMatch: {
-            _id: taskId,
-            status: "pending",
-            scheduled_date: { $lte: now },
-          },
+    const taskFilter = {
+      _id: scheduleId,
+      user_id: userId,
+      status: "in_progress",
+      tasks: {
+        $elemMatch: {
+          _id: taskId,
+          status: "pending",
+          scheduled_date: { $lte: now },
         },
       },
+    };
+    if (step !== undefined) {
+      const current = await TreatmentSchedule.findOne({ _id: scheduleId, user_id: userId })
+        .session(session).lean();
+      const task = current?.tasks.find((item) => String(item._id) === taskId);
+      if (!task)
+        throw new AppError("RESOURCE_NOT_FOUND", 404, "Không tìm thấy công việc điều trị.");
+      const steps = dailySteps(presentTreatmentInstruction(task.instructions.join("\n")));
+      const total = steps.length;
+      if (step > total) v.invalid("step", "Bước này không có trong công việc điều trị.");
+      if (steps[step - 1][2].trim() !== instruction)
+        throw new AppError("TASK_STEP_CHANGED", 409, "Hướng dẫn đã thay đổi. Hãy tải lại công việc.");
+      if (task.status === "completed" || step <= (task.completed_step_count || 0))
+        return presentSchedule(current, session);
+      if (current.status !== "in_progress" || new Date(task.scheduled_date) > now)
+        throw new AppError("TASK_NOT_AVAILABLE", 409, "Công việc chưa thể hoàn thành.");
+      if (step !== (task.completed_step_count || 0) + 1)
+        throw new AppError("TASK_STEP_OUT_OF_ORDER", 409, "Hãy hoàn thành bước đang thực hiện trước.");
+      if (step < total) {
+        const updated = await TreatmentSchedule.findOneAndUpdate(
+          taskFilter,
+          { $set: { "tasks.$.completed_step_count": step } },
+          { new: true, runValidators: true, session },
+        ).lean();
+        return presentSchedule(updated, session);
+      }
+    }
+    const schedule = await TreatmentSchedule.findOneAndUpdate(
+      taskFilter,
       {
         $set: {
           "tasks.$.status": "completed",
           "tasks.$.completed_at": now,
+          ...(step === undefined ? {} : { "tasks.$.completed_step_count": step }),
         },
         $push: {
           history: {
@@ -722,6 +757,15 @@ const editTask = async (userId, scheduleId, taskId, input) => {
         "Ngày thực hiện phải nằm trong thời gian điều trị.",
       );
 
+    if (result.instructions !== undefined && task.completed_step_count) {
+      const stepTexts = (instructions) => dailySteps(presentTreatmentInstruction(instructions.join("\n")))
+        .map((match) => match[2].trim());
+      const previous = stepTexts(task.instructions).slice(0, task.completed_step_count);
+      const updated = stepTexts(result.instructions);
+      if (updated.length <= task.completed_step_count ||
+        previous.some((text, index) => text !== updated[index]))
+        task.completed_step_count = 0;
+    }
     for (const field of [
       "title",
       "instructions",
@@ -930,6 +974,7 @@ module.exports = {
   getSchedule,
   activateSchedule,
   completeTask,
+  completeTaskStep,
   editTask,
   rescheduleTask,
   finishSchedule,

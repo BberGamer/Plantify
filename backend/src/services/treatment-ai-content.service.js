@@ -149,7 +149,9 @@ function readBundledPlan(section, diseaseName) {
   const tasks = headings.map((heading, index) => {
     const day = Number(heading[1]);
     const block = content.slice(heading.index + heading[0].length, headings[index + 1]?.index);
-    const method = documentField(block, "Cách thực hiện") || documentField(block, "Công việc");
+    const steps = dailySteps(block);
+    const method = documentField(block, "Cách thực hiện") || documentField(block, "Công việc") ||
+      steps.map(([, , instruction]) => instruction.trim()).join("; ");
     const outcome = documentField(block, "Kết quả cần đạt") || documentField(block, "Kết quả cần ghi nhận");
     const safety = documentField(block, "Lưu ý") || documentField(block, "An toàn");
     const preparation = documentField(block, "Chuẩn bị");
@@ -170,12 +172,12 @@ function readBundledPlan(section, diseaseName) {
       method,
       instruction: presentTreatmentInstruction([
         preparation && "Chuẩn bị: " + preparation,
-        "Bước 1: " + action,
+        ...(steps.length ? steps.map(([line]) => line.trim()) : ["Bước 1: " + action]),
         "Tưới nước: " + water,
         "Phân bón: " + fertilizer,
         tools && "Dụng cụ: " + tools,
         outcome && "Kết quả cần đạt: " + outcome,
-      ].filter(Boolean).join("\n")),
+      ].filter(Boolean).join("\n"), outcome),
       dosage_note: documentField(block, "Liều lượng"),
       safety_note: safety,
     };

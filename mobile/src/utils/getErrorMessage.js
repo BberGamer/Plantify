@@ -168,6 +168,8 @@ const ERROR_MESSAGES = {
     "Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
   PAYLOAD_TOO_LARGE: "Dữ liệu gửi lên quá lớn.",
+  WEATHER_CITY_NOT_FOUND: "Không tìm thấy địa điểm. Hãy thử tên tỉnh hoặc thành phố khác.",
+  WEATHER_UNAVAILABLE: "Chưa tải được thời tiết. Vui lòng thử lại sau.",
   INTERNAL_ERROR: "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
 };
 

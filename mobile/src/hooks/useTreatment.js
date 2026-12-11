@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import treatmentService from "../services/treatmentService";
 import getErrorMessage from "../utils/getErrorMessage";
 import treatmentLogic from "../utils/treatmentLogic.cjs";
@@ -81,9 +81,24 @@ export function useActiveTreatment(id) {
     () => treatmentLogic.calculateTreatmentProgress(resource.data),
     [resource.data],
   );
+  const { data, refresh } = resource;
+  useEffect(() => {
+    if (data?.status !== "in_progress" || completingTaskId || editingTaskId)
+      return;
+    const now = Date.now();
+    const next = Math.min(...data.task_progress
+      .filter((task) => task.status === "upcoming")
+      .map((task) => Date.parse(task.scheduled_date))
+      .filter((time) => time > now));
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => {
+      if (!mutation.current) void refresh();
+    }, Math.min(next - now + 250, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [data, refresh, completingTaskId, editingTaskId]);
 
   const completeTask = useCallback(
-    async (taskId) => {
+    async (taskId, step) => {
       if (mutation.current || !resource.data || !resource.isActive())
         return false;
       const task = resource.data.task_progress?.find(
@@ -99,15 +114,15 @@ export function useActiveTreatment(id) {
         const response = await treatmentService.completeTask(
           resource.data._id,
           taskId,
+          step,
         );
         if (!isCurrent()) return false;
-        if (response?.success !== true || !response.data)
+        if (response?.success !== true || !isTreatmentSchedule(response.data))
           throw new Error("Không thể cập nhật công việc.");
         resource.setData(response.data);
         setSuccessMessage(
           response.message || "Đã cập nhật công việc điều trị.",
         );
-        await resource.refresh();
         return true;
       } catch (failure) {
         if (isCurrent())

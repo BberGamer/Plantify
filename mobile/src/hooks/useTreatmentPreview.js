@@ -11,9 +11,11 @@ import useScreenScope from "./useScreenScope";
 
 export default function useTreatmentPreview({ diseaseId, plantId, userPlantId, diagnosisId, candidateRank, startDate, fixedGardenPlant }) {
   const version = useAuthStore((state) => state.sessionVersion);
-  const key = JSON.stringify([version, diseaseId, plantId, userPlantId, diagnosisId, candidateRank, startDate, fixedGardenPlant]);
+  const key = JSON.stringify([version, diseaseId, plantId, fixedGardenPlant ? userPlantId : null, diagnosisId, candidateRank, startDate]);
   const latestKey = useRef(key);
   latestKey.current = key;
+  const preferredPlant = useRef(userPlantId);
+  preferredPlant.current = userPlantId;
   const [state, setState] = useState({});
   const request = useRef(0);
   const gardenRequest = useRef(0);
@@ -48,8 +50,12 @@ export default function useTreatmentPreview({ diseaseId, plantId, userPlantId, d
       setState((previous) => {
         if (!valid()) return previous;
         const old = previous.key === key ? previous : {};
-        const selected = old.selectedUserPlantId || userPlantId;
+        const preferred = preferredPlant.current;
+        const preferredExists = compatible.some((plant) => plant._id === preferred);
+        const selected = preferredExists && old.preferredUserPlantId !== preferred
+          ? preferred : old.selectedUserPlantId;
         return { ...old, key, gardenPlants: compatible, gardenLoading: false, gardenError: "",
+          preferredUserPlantId: preferredExists ? preferred : old.preferredUserPlantId,
           selectedUserPlantId: compatible.some((plant) => plant._id === selected && !plant.active_treatment)
             ? selected : compatible.find((plant) => !plant.active_treatment)?._id || "" };
       });
@@ -106,13 +112,18 @@ export default function useTreatmentPreview({ diseaseId, plantId, userPlantId, d
     }
   }
 
-  async function load() {
+  async function load(force = false) {
     if (!scope.isActive() || latestKey.current !== key) return;
     const current = currentScope();
     const id = ++request.current;
     const origin = getSessionContext();
     const registry = treatmentAttempts(origin);
     const attempt = registry.get(key);
+    if (!attempt && !force && view.previewToken && view.previewExpiresAt > Date.now()) {
+      update({ loading: false, error: "" });
+      void loadGarden();
+      return;
+    }
     update({ loading: true, error: "", generating: false, applying: false,
       recovering: !!attempt, recoveryError: "" });
     if (!diseaseId || !plantId) {
@@ -134,7 +145,9 @@ export default function useTreatmentPreview({ diseaseId, plantId, userPlantId, d
       const protocol = response?.data?.protocol;
       const token = response?.data?.preview_token;
       if (response?.success !== true || !protocol || typeof token !== "string") throw invalidTreatmentResponse();
-      update({ protocols: [protocol], selectedProtocolId: protocol._id, previewToken: token });
+      const expiresIn = response.data.expires_in_seconds;
+      update({ protocols: [protocol], selectedProtocolId: protocol._id, previewToken: token,
+        previewExpiresAt: Date.now() + (Number.isFinite(expiresIn) ? expiresIn * 1000 : 0) });
     } catch (failure) {
       if (current() && id === request.current) update({ error: getErrorMessage(failure, "Không thể tải phác đồ điều trị.") });
     } finally {
@@ -177,7 +190,7 @@ export default function useTreatmentPreview({ diseaseId, plantId, userPlantId, d
     canApply: !view.recovering && !view.loading && treatmentLogic.canApplyTreatment(view.data),
     selectProtocol: (value) => { if (!view.recovering) update({ selectedProtocolId: value }); },
     selectGardenPlant: (value) => { if (!view.recovering) update({ selectedUserPlantId: value }); },
-    retry: load, retryGarden: loadGarden,
+    retry: () => load(true), retryGarden: loadGarden,
     checkStatus: () => {
       const origin = getSessionContext();
       const registry = treatmentAttempts(origin);

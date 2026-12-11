@@ -28,9 +28,9 @@ export default function TreatmentListScreen() {
   const [taskToEdit, setTaskToEdit] = useState(null);
   const data = treatment.data;
 
-  async function completeTask(task) {
+  async function completeTask(task, step) {
     treatment.clearMutationError();
-    await treatment.completeTask(task._id);
+    await treatment.completeTask(task._id, step);
   }
 
   async function saveTask(payload) {
@@ -43,7 +43,16 @@ export default function TreatmentListScreen() {
     setTaskToEdit(task);
   }
 
-  const currentStage = data?.stages.find((stage) => stage.order === data.current_stage_order);
+  const tasks = data?.task_progress || [];
+  const active = data?.status === "in_progress";
+  const currentTask = active && tasks.reduce((earliest, task) => {
+    if (task.status !== "pending") return earliest;
+    return !earliest || Date.parse(task.scheduled_date) < Date.parse(earliest.scheduled_date)
+      ? task : earliest;
+  }, null);
+  const orderedTasks = currentTask ? [currentTask, ...tasks.filter((task) => task !== currentTask)] : tasks;
+  const allTasksCompleted = tasks.length > 0 && tasks.every((task) => task.status === "completed");
+  const currentStageOrder = allTasksCompleted ? Infinity : active ? data.current_stage_order : 0;
 
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <TreatmentHeader title="Phác đồ điều trị" onBack={() => router.back()} />
@@ -67,19 +76,23 @@ export default function TreatmentListScreen() {
         <Text style={styles.dates}>{date(data.started_at)} – {date(data.estimated_end_at)}</Text>
       </TreatmentSummary>
       <TreatmentProgress currentDay={treatment.progress.currentDay} duration={treatment.progress.duration} completedTasks={treatment.progress.completedTasks} totalTasks={treatment.progress.totalTasks} />
-      {currentStage && <View style={styles.currentStage}>
-        <Text style={styles.eyebrow}>GIAI ĐOẠN HIỆN TẠI</Text>
-        <Text style={styles.sectionTitle}>{currentStage.title}</Text>
-        <Text style={styles.body}>Ngày {currentStage.start_day}–{currentStage.end_day}</Text>
-        <Text style={styles.body}>{currentStage.instructions[0]}</Text>
-      </View>}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Công việc điều trị</Text>
-        {data.task_progress.length ? data.task_progress.map((task) => <TreatmentTaskCard key={task._id} task={task} editable={data.status === "in_progress"} busy={treatment.completingTaskId === task._id || treatment.editingTaskId === task._id} onComplete={completeTask} onEdit={beginEdit} />) : <Text style={styles.empty}>Hôm nay chưa có công việc điều trị.</Text>}
+        {orderedTasks.length ? orderedTasks.map((task) => (
+          <TreatmentTaskCard
+            key={task._id}
+            task={task}
+            current={task === currentTask}
+            editable={active}
+            busy={treatment.completingTaskId === task._id || treatment.editingTaskId === task._id}
+            onComplete={completeTask}
+            onEdit={beginEdit}
+          />
+        )) : <Text style={styles.empty}>Chưa có công việc điều trị.</Text>}
       </View>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Các giai đoạn</Text>
-        <TreatmentTimeline stages={data.stages} currentStageOrder={data.current_stage_order} />
+        <TreatmentTimeline stages={data.stages} currentStageOrder={currentStageOrder} />
       </View>
       <TreatmentSafetyNotice>{data.protocol.safety_note}</TreatmentSafetyNotice>
       {!!data.protocol.reference_notice && (
@@ -163,19 +176,6 @@ const styles = StyleSheet.create({
   dates: {
     ...typography.caption,
     color: colors.textMuted
-  },
-  currentStage: {
-    backgroundColor: colors.softMintBg,
-    borderWidth: 1,
-    borderColor: colors.lightMint,
-    borderRadius: radius.card,
-    padding: spacing.lg,
-    gap: spacing.sm
-  },
-  eyebrow: {
-    ...typography.caption,
-    color: colors.primaryLight,
-    fontWeight: "800"
   },
   section: {
     gap: spacing.md

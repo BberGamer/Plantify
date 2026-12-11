@@ -16,7 +16,7 @@ const PROMPT = `Bạn tạo phác đồ điều trị cây bằng tiếng Việt
 
 Trả duy nhất JSON hợp lệ, không Markdown, theo đúng cấu trúc: {"protocol_name":"...","description":"...","duration_days":1,"tasks":[{"day":1,"time":"HH:mm","title":"...","instruction":"Bước 1: ...\\nBước 2: ...\\nTưới nước: 0ml\\nPhân bón: 0g\\nKết quả cần đạt: ...","dosage_note":"","safety_note":"..."}],"safety_guidelines":["..."]}.
 
-duration_days từ 1 đến 60. tasks có đúng một công việc cho từng ngày từ 1 đến duration_days, sắp theo ngày. Mỗi công việc có ít nhất hai bước khác nhau, đánh số liên tiếp. Viết mỗi mục trên một dòng riêng bằng ký tự xuống dòng \\n trong JSON. Trình bày theo thứ tự: "Chuẩn bị:" nếu cần, "Bước 1:", "Bước 2:" và các bước tiếp theo nếu cần, "Tưới nước:", "Phân bón:", "Dụng cụ:" nếu cần, "Kết quả cần đạt:". Mỗi bước là một hành động ngắn. Kết quả cần đạt là một câu ngắn mô tả dấu hiệu quan sát hoặc đo được. safety_note là lưu ý riêng cho ngày đó, tối đa một câu ngắn. Đặt hướng dẫn an toàn đầy đủ trong safety_guidelines.
+duration_days từ 1 đến 60. tasks có đúng một công việc cho từng ngày từ 1 đến duration_days, sắp theo ngày. Mỗi công việc có từ hai đến năm bước khác nhau, đánh số liên tiếp. Viết mỗi mục trên một dòng riêng bằng ký tự xuống dòng \\n trong JSON. Trình bày theo thứ tự: "Chuẩn bị:" nếu cần, "Bước 1:", "Bước 2:" và các bước tiếp theo nếu cần, "Tưới nước:", "Phân bón:", "Dụng cụ:" nếu cần, "Kết quả cần đạt:". Mỗi bước là một hành động có thể đánh dấu hoàn thành riêng. Nêu rõ người dùng cần thao tác với phần nào của cây, kiểm tra hoặc ghi lại dấu hiệu gì khi thông tin đó có căn cứ. Tách bước kiểm tra điều kiện, bước thao tác và bước ghi nhận khi tài liệu hoặc mục tiêu công việc có các hành động đó. Kết quả cần đạt là một câu ngắn mô tả điều có thể quan sát hoặc đo được ngay sau công việc. safety_note là lưu ý riêng cho ngày đó, tối đa một câu ngắn. Đặt hướng dẫn an toàn đầy đủ trong safety_guidelines.
 
 Tưới nước: Ghi đúng "0ml" nếu công việc không cần tưới. Nếu DOCX có liều, chỉ ghi lượng và đơn vị sát số, kèm phạm vi áp dụng nếu cần. Giữ mẫu số như /chậu/lần hoặc /m²/tuần. Nếu cần kiểm tra trước khi tưới và tài liệu không có số, ghi "Theo độ ẩm đất" và đưa cách kiểm tra vào các bước. Khi lượng phụ thuộc điều kiện, có thể ghi điều kiện ngắn trong ngoặc, ví dụ "0ml (đất đủ ẩm)".
 
@@ -179,7 +179,7 @@ const generate = async ({
         {
           role: "system",
           content: shortPreview
-            ? PROMPT + "\nVới bản xem trước thiếu tài liệu phù hợp, đề xuất 3 đến 7 ngày theo dõi ban đầu, đúng hai bước ngắn mỗi ngày."
+            ? PROMPT + "\nVới bản xem trước thiếu tài liệu phù hợp, đề xuất 3 đến 7 ngày theo dõi ban đầu, hai đến bốn bước mỗi ngày. Mô tả vị trí quan sát và cách so sánh với ghi nhận trước khi có dữ liệu."
             : PROMPT,
         },
         {
