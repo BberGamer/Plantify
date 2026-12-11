@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { Button, Dialog, IconButton, Portal, Text } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing, typography } from "../../theme";
 import DiagnosisCapture from "./DiagnosisCapture";
@@ -31,9 +32,9 @@ const MODES = [
   { value: "disease", label: "Chẩn đoán bệnh", icon: "medkit-outline" },
 ];
 
-function ModeTabs({ mode, busy, dark = false, onChange }) {
+function ModeTabs({ mode, busy, dark = false, camera = false, onChange }) {
   return (
-    <View style={[styles.modeBar, dark && styles.modeBarDark]}>
+    <View style={[styles.modeBar, dark && styles.modeBarDark, camera && styles.cameraModes]}>
       {MODES.map((item) => {
         const active = mode === item.value;
         return (
@@ -45,28 +46,31 @@ function ModeTabs({ mode, busy, dark = false, onChange }) {
             accessibilityRole="tab"
             accessibilityState={{ selected: active, disabled: busy }}
           >
-            <Ionicons
-              name={item.icon}
-              size={19}
-              color={
-                active
-                  ? dark
-                    ? colors.white
-                    : colors.primary
-                  : dark
-                    ? "#94A19B"
-                    : colors.textMuted
-              }
-            />
+            {!camera && (
+              <Ionicons
+                name={item.icon}
+                size={19}
+                color={
+                  active
+                    ? dark
+                      ? colors.white
+                      : colors.primary
+                    : dark
+                      ? "#94A19B"
+                      : colors.textMuted
+                }
+              />
+            )}
             <Text
               style={[
                 styles.modeLabel,
                 dark && styles.modeLabelDark,
                 active && styles.modeLabelActive,
                 active && dark && styles.modeLabelActiveDark,
+                camera && styles.cameraModeLabel,
               ]}
             >
-              {item.label}
+              {camera ? (item.value === "plant" ? "Nhận diện" : "Chẩn đoán") : item.label}
             </Text>
             {active && (
               <View
@@ -80,8 +84,13 @@ function ModeTabs({ mode, busy, dark = false, onChange }) {
   );
 }
 
-export default function AnalysisScreen({ identification = false, gardenPlant }) {
+export default function AnalysisScreen({
+  identification = false,
+  gardenPlant,
+  fullScreenCapture = false,
+}) {
   const router = useRouter();
+  const focused = useIsFocused();
   const operationLock = useRef(null);
   const [mode, setMode] = useState(identification ? "plant" : "disease");
   const identificationMode = mode === "plant";
@@ -251,6 +260,122 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
     }
   }
 
+  const cameraLayout = fullScreenCapture && showCapture;
+  const captureHint = gardenPlant
+    ? "Vui lòng cung cấp ảnh lá rõ nét của cây này."
+    : identificationMode
+      ? "Đặt lá cây rõ nét vào trong khung."
+      : "Đặt vùng lá có dấu hiệu bệnh rõ nét vào trong khung.";
+  const openHistory = () => router.push("/customer/diagnosis-history");
+  const quota = quotaVisible && (
+    <View style={[styles.guide, cameraLayout && styles.cameraQuota]}>
+      <Text
+        style={[styles.guideText, cameraLayout && styles.cameraQuotaText]}
+        accessibilityLiveRegion="polite"
+      >
+        Còn {remaining}/{limit} lượt miễn phí
+      </Text>
+      {noScans && (showCapture || showResult) && (
+        <Button
+          textColor={cameraLayout ? colors.white : undefined}
+          onPress={() => router.push("/customer/vip")}
+        >
+          Xem gói VIP
+        </Button>
+      )}
+    </View>
+  );
+  const feedback = !!feedbackHistoryId && vip && (
+    <Button
+      style={componentStyles.buttonShape}
+      contentStyle={componentStyles.button}
+      mode="outlined"
+      textColor={cameraLayout ? colors.white : undefined}
+      icon="message-text-outline"
+      disabled={busy}
+      onPress={() =>
+        router.push({
+          pathname: "/customer/feedback/new",
+          params: { diagnosisId: feedbackHistoryId },
+        })
+      }
+    >
+      Đóng góp ý kiến
+    </Button>
+  );
+  const errorMessage = diagnosis.error || capture.error || addPlant.error;
+  const errorNotice = !!errorMessage && (
+    <Text
+      style={[styles.error, cameraLayout && styles.cameraError]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      {errorMessage}
+    </Text>
+  );
+  const captureView = showCapture && (
+    <DiagnosisCapture
+      cameraRef={capture.camera}
+      showCamera={capture.showCamera}
+      permission={capture.permission}
+      cameraError={capture.cameraError}
+      busy={busy}
+      canCapture={capture.canCapture && !busy}
+      onCameraReady={capture.onCameraReady}
+      onCameraError={capture.onCameraError}
+      onEnableCamera={capture.enableCamera}
+      onRetryCamera={capture.retryCamera}
+      onCapture={capture.takePhoto}
+      onPickPhoto={capture.pickPhoto}
+      modeSelector={
+        gardenPlant ? null : (
+          <ModeTabs mode={mode} busy={busy} dark camera={cameraLayout} onChange={changeMode} />
+        )
+      }
+      fullScreen={cameraLayout}
+      hint={cameraLayout ? captureHint : undefined}
+      header={cameraLayout && (
+        <SafeAreaView edges={["top"]} style={styles.cameraHeader}>
+          <View style={styles.cameraHeaderActions}>
+            <IconButton
+              icon="close"
+              iconColor={colors.white}
+              accessibilityLabel="Đóng camera"
+              disabled={busy}
+              onPress={handleBack}
+            />
+            <IconButton
+              icon="history"
+              iconColor={colors.white}
+              accessibilityLabel="Xem lịch sử nhận diện và chẩn đoán"
+              disabled={busy}
+              onPress={openHistory}
+            />
+          </View>
+          {quota}
+        </SafeAreaView>
+      )}
+      messages={cameraLayout && (feedback || errorNotice) && (
+        <View style={styles.cameraMessages}>
+          {feedback}
+          {errorNotice}
+        </View>
+      )}
+    />
+  );
+
+  if (cameraLayout) {
+    return (
+      <SafeAreaView edges={["bottom", "left", "right"]} style={styles.cameraScreen}>
+        {focused && <StatusBar style="light" />}
+        <ActionNoticeDialog {...diagnosis.noticeDialog} />
+        <View style={styles.swipeArea} {...(!gardenPlant ? swipe.panHandlers : {})}>
+          {captureView}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader
@@ -264,7 +389,7 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
           icon="history"
           accessibilityLabel="Xem lịch sử nhận diện và chẩn đoán"
           disabled={busy}
-          onPress={() => router.push("/customer/diagnosis-history")}
+          onPress={openHistory}
         />
       </ScreenHeader>
       <ActionNoticeDialog {...diagnosis.noticeDialog} />
@@ -283,16 +408,7 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {quotaVisible && (
-            <View style={styles.guide}>
-              <Text style={styles.guideText} accessibilityLiveRegion="polite">
-                Còn {remaining}/{limit} lượt miễn phí
-              </Text>
-              {noScans && (showCapture || showResult) ? (
-                <Button onPress={() => router.push("/customer/vip")}>Xem gói VIP</Button>
-              ) : null}
-            </View>
-          )}
+          {quota}
           {showCapture && (
             <View style={styles.guide}>
               <Ionicons
@@ -300,13 +416,7 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
                 size={20}
                 color={colors.primary}
               />
-              <Text style={styles.guideText}>
-                {gardenPlant
-                  ? "Vui lòng cung cấp ảnh lá rõ nét của cây này."
-                  : identificationMode
-                  ? "Đặt lá cây rõ nét vào trong khung."
-                  : "Đặt vùng lá có dấu hiệu bệnh rõ nét vào trong khung."}
-              </Text>
+              <Text style={styles.guideText}>{captureHint}</Text>
             </View>
           )}
           {showResult ? (
@@ -356,51 +466,9 @@ export default function AnalysisScreen({ identification = false, gardenPlant }) 
               onUpgrade={noScans ? () => router.push("/customer/vip") : undefined}
               identification={identificationMode}
             />
-          ) : (
-            <DiagnosisCapture
-              cameraRef={capture.camera}
-              showCamera={capture.showCamera}
-              permission={capture.permission}
-              cameraError={capture.cameraError}
-              busy={busy}
-              canCapture={capture.canCapture && !busy}
-              onCameraReady={capture.onCameraReady}
-              onCameraError={capture.onCameraError}
-              onEnableCamera={capture.enableCamera}
-              onRetryCamera={capture.retryCamera}
-              onCapture={capture.takePhoto}
-              onPickPhoto={capture.pickPhoto}
-              modeSelector={
-                gardenPlant ? null : <ModeTabs mode={mode} busy={busy} dark onChange={changeMode} />
-              }
-            />
-          )}
-          {!!feedbackHistoryId && vip && (
-            <Button
-              style={componentStyles.buttonShape}
-              contentStyle={componentStyles.button}
-              mode="outlined"
-              icon="message-text-outline"
-              disabled={busy}
-              onPress={() =>
-                router.push({
-                  pathname: "/customer/feedback/new",
-                  params: { diagnosisId: feedbackHistoryId },
-                })
-              }
-            >
-              Đóng góp ý kiến
-            </Button>
-          )}
-          {!!(diagnosis.error || capture.error || addPlant.error) && (
-            <Text
-              style={styles.error}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-            >
-              {diagnosis.error || capture.error || addPlant.error}
-            </Text>
-          )}
+          ) : captureView}
+          {feedback}
+          {errorNotice}
         </ScrollView>
       </View>
       {!!gardenPlant && (
@@ -427,6 +495,39 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  cameraScreen: {
+    flex: 1,
+    backgroundColor: "#222723",
+  },
+  cameraHeader: {
+    backgroundColor: "#00000048",
+  },
+  cameraHeaderActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.sm,
+  },
+  cameraQuota: {
+    backgroundColor: "transparent",
+    paddingVertical: 0,
+  },
+  cameraQuotaText: {
+    color: colors.white,
+  },
+  cameraMessages: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  cameraError: {
+    color: "#FFB4AB",
+  },
+  cameraModes: {
+    backgroundColor: "transparent",
+    borderTopWidth: 0,
+  },
+  cameraModeLabel: {
+    fontSize: 16,
   },
   modeBarOuter: {
     width: "100%",
