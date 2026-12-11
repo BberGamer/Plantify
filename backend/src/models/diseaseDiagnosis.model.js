@@ -17,6 +17,8 @@ const planSelection = new Schema({
 const diagnosisSchema = new mongoose.Schema(
   {
     result_kind: { type: String, enum: ["plant", "disease"], default: "disease", immutable: true },
+    scan_request_key: { type: String, immutable: true, select: false },
+    scan_request_hash: { type: String, immutable: true, select: false },
     user_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -95,6 +97,10 @@ diagnosisSchema.pre("validate", function (next) {
 });
 
 diagnosisSchema.index({ user_id: 1, created_at: -1 });
+diagnosisSchema.index({ user_id: 1, scan_request_key: 1 }, {
+  unique: true,
+  partialFilterExpression: { scan_request_key: { $type: "string" } },
+});
 diagnosisSchema.index({ plant_id: 1, disease_id: 1, created_at: -1 });
 
 module.exports = mongoose.model(
