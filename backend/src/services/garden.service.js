@@ -11,6 +11,29 @@ const DiseaseDiagnosis = require("../models/diseaseDiagnosis.model");
 
 const notFound = () =>
   new AppError("GARDEN_PLANT_NOT_FOUND", 404, "Không tìm thấy cây trong vườn.");
+const nicknameKey = (name) => name.trim().normalize("NFC").replace(/\s+/gu, " ")
+  .toLocaleLowerCase("vi-VN");
+const duplicateNickname = () => {
+  const message = "Tên cây này đã có trong vườn. Hãy chọn tên khác.";
+  return new AppError("GARDEN_NICKNAME_TAKEN", 409, message, { plant_nickname: message });
+};
+const handleWriteError = (error) => {
+  if (error.code === 11000 && error.keyPattern?.plant_nickname_key)
+    throw duplicateNickname();
+  throw error;
+};
+
+async function assertNicknameAvailable(userId, key, { excludeId, session } = {}) {
+  const candidates = await UserPlant.find({
+    user_id: userId,
+    archived_at: null,
+    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+    $or: [{ plant_nickname_key: key }, { plant_nickname_key: { $exists: false } }],
+  }).select("plant_nickname").session(session || null).lean();
+  if (candidates.some((plant) => nicknameKey(plant.plant_nickname) === key))
+    throw duplicateNickname();
+}
+
 const category = async (id) => {
   const item = await PlantCategory.findOne({
     _id: id,
@@ -64,6 +87,7 @@ const treatmentSummary = (schedule) => {
 };
 const present = (plant, activeTreatment) => ({
   ...plant,
+  plant_nickname_key: undefined,
   acquisition_date: undefined,
   species_name: plant.custom_species_name || plant.species_snapshot.common_name,
   category: {
@@ -119,6 +143,7 @@ const list = async (userId, input) => {
 };
 const create = async (userId, input) => {
   const data = validate.payload(input, true);
+  data.plant_nickname_key = nicknameKey(data.plant_nickname);
   let snapshot;
   if (data.plant_id) {
     if (
@@ -157,6 +182,7 @@ const create = async (userId, input) => {
   await UserPlant.init();
   const { withMembership, quotaSlot } = require("./membership.service");
   return withMembership(userId, async (user, session) => {
+    await assertNicknameAvailable(userId, data.plant_nickname_key, { session });
     const slot = require("../utils/vip").isVip(user)
       ? {}
       : {
@@ -172,7 +198,7 @@ const create = async (userId, input) => {
     const [plant] = await UserPlant.create(
       [{ ...data, ...slot, user_id: userId, species_snapshot: snapshot }],
       { session },
-    );
+    ).catch(handleWriteError);
     return present(plant.toObject(), null);
   });
 };
@@ -234,6 +260,12 @@ const update = async (userId, id, input) => {
   if (!current) throw notFound();
   if (current.archived_at)
     throw new AppError("PLANT_ARCHIVED", 400, "Không thể sửa cây đã lưu trữ.");
+  if (data.plant_nickname === current.plant_nickname) delete data.plant_nickname;
+  if (data.plant_nickname) {
+    await UserPlant.init();
+    data.plant_nickname_key = nicknameKey(data.plant_nickname);
+    await assertNicknameAvailable(userId, data.plant_nickname_key, { excludeId: id });
+  }
   const activeTreatment = await TreatmentSchedule.findOne({
     user_id: userId,
     user_plant_id: id,
@@ -267,7 +299,7 @@ const update = async (userId, id, input) => {
     { _id: id, user_id: userId, archived_at: null },
     { $set: data },
     { new: true, runValidators: true },
-  ).lean();
+  ).lean().catch(handleWriteError);
   if (!plant)
     throw new AppError(
       "PLANT_ARCHIVED",

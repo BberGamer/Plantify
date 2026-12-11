@@ -197,6 +197,8 @@ export default function useAddGardenPlant(
         const fieldErrors = failure.response?.data?.errors;
         if (fieldErrors && typeof fieldErrors === "object")
           setErrors(fieldErrors);
+        if (failure.response?.data?.code === "GARDEN_NICKNAME_TAKEN" && fieldErrors?.plant_nickname)
+          return;
         setError(
           getErrorMessage(
             failure,

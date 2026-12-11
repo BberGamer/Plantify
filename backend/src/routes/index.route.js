@@ -21,5 +21,6 @@ router.use("/care-schedules", require("./care.routes"));
 router.use("/notifications", require("./notification.routes"));
 router.use("/identification", require("./identification.routes"));
 router.use("/feedback", require("./feedback.routes"));
+router.use("/weather", require("./weather.routes"));
 
 module.exports = router;

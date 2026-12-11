@@ -125,10 +125,14 @@ export default function TreatmentPreviewScreen() {
               <Text style={styles.error}>{fixedGardenPlant
                 ? "Cây này chưa thể áp dụng lịch điều trị."
                 : "Vườn của bạn chưa có cây cùng loài với kết quả AI. Hãy thêm cây để áp dụng lịch."}</Text>
-              {!fixedGardenPlant && <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} mode="outlined" icon="plus" onPress={addDetectedPlant}>
-                Thêm cây đã nhận diện vào vườn
-              </Button>}
             </View>
+          )}
+          {!fixedGardenPlant && !!treatment.gardenPlants.length && (
+            <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button}
+              mode="outlined" icon="plus" onPress={addDetectedPlant}
+              disabled={treatment.generating || treatment.recovering}>
+              Thêm cây mới cùng loài
+            </Button>
           )}
         </View>
         <View style={styles.card}>
@@ -192,7 +196,8 @@ export default function TreatmentPreviewScreen() {
         ) : treatment.gardenPlants.length ? (
           <Button style={componentStyles.buttonShape} mode="contained" onPress={treatment.generate} loading={treatment.generating} disabled={!treatment.canGenerate || treatment.generating} contentStyle={styles.buttonContent}>Tạo lịch điều trị</Button>
         ) : !fixedGardenPlant ? (
-          <Button style={componentStyles.buttonShape} mode="contained" icon="plus" onPress={addDetectedPlant} contentStyle={styles.buttonContent}>Thêm cây để áp dụng</Button>
+          <Button style={componentStyles.buttonShape} mode="contained" icon="plus" onPress={addDetectedPlant}
+            disabled={treatment.recovering} contentStyle={styles.buttonContent}>Thêm cây để áp dụng</Button>
         ) : null}
       </BottomActionBar>
     </> : <>
