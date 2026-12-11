@@ -10,7 +10,7 @@ function GardenDiagnosis({ id }) {
   const router = useRouter();
   const { plant, loading, error, retry } = useGardenPlant(id);
   if (plant?._id === id && !plant.archived_at)
-    return <AnalysisScreen gardenPlant={plant} />;
+    return <AnalysisScreen gardenPlant={plant} fullScreenCapture />;
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <ScreenHeader title="Chẩn đoán cây" onBack={() => router.canGoBack()
@@ -25,5 +25,5 @@ export default function DiagnosisScreen() {
   const { userPlantId } = useLocalSearchParams();
   return typeof userPlantId === "string" && userPlantId
     ? <GardenDiagnosis key={userPlantId} id={userPlantId} />
-    : <AnalysisScreen />;
+    : <AnalysisScreen fullScreenCapture />;
 }
