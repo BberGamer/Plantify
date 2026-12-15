@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing, typography } from "../../theme";
+import TreatmentInstructionLine from "./TreatmentInstructionLine";
 
 export default function TreatmentStageCard({
   stage,
@@ -35,16 +36,12 @@ export default function TreatmentStageCard({
       </Pressable>
       {expanded && (
         <View style={styles.content}>
-          {stage.instructions.map((instruction, index) => (
-            <View key={`${stage._id}-${index}`} style={styles.instruction}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={18}
-                color={colors.primaryLight}
-              />
-              <Text style={styles.body}>{instruction}</Text>
-            </View>
-          ))}
+          <View style={styles.instructions}>
+            {stage.instructions.flatMap((instruction) => instruction.split(/\r?\n/u))
+              .map((line) => line.trim()).filter(Boolean).map((line, index) => (
+                <TreatmentInstructionLine key={index} line={line} />
+              ))}
+          </View>
           {!!stage.dosage_note && (
             <Text style={styles.dosage}>
               Hóa chất / liều lượng: {stage.dosage_note}
@@ -105,16 +102,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md
   },
-  instruction: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm
-  },
-  body: {
-    ...typography.body,
-    flex: 1,
-    color: colors.textSecondary
-  },
+  instructions: { gap: spacing.xs },
   note: {
     ...typography.caption,
     color: colors.statusWarning,

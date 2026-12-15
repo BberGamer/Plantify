@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Button, Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing, typography } from "../../theme";
+import TreatmentInstructionLine from "./TreatmentInstructionLine";
 
 const META = {
   completed: ["checkmark-circle", colors.statusSuccess, "Đã hoàn thành"],
@@ -41,7 +42,7 @@ export default function TreatmentTaskCard({
           </Text>
           {lines.map((line, index) => {
             const match = line.match(STEP_LINE);
-            if (!match) return <Text key={index} style={styles.body}>{line}</Text>;
+            if (!match) return <TreatmentInstructionLine key={index} line={line} />;
             step += 1;
             const done = step <= completedSteps;
             const active = current && step === nextStep;
@@ -134,11 +135,6 @@ const styles = StyleSheet.create({
   status: {
     ...typography.caption,
     fontWeight: "600"
-  },
-  body: {
-    ...typography.body,
-    color: colors.textSecondary,
-    marginTop: spacing.xs
   },
   dosage: {
     ...typography.label,
