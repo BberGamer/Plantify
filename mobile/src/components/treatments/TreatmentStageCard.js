@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing, typography } from "../../theme";
+import TreatmentInstructionLine from "./TreatmentInstructionLine";
 
 export default function TreatmentStageCard({
   stage,
@@ -35,16 +36,12 @@ export default function TreatmentStageCard({
       </Pressable>
       {expanded && (
         <View style={styles.content}>
-          {stage.instructions.map((instruction, index) => (
-            <View key={`${stage._id}-${index}`} style={styles.instruction}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={18}
-                color={colors.primaryLight}
-              />
-              <Text style={styles.body}>{instruction}</Text>
-            </View>
-          ))}
+          <View style={styles.instructions}>
+            {stage.instructions.flatMap((instruction) => instruction.split(/\r?\n/u))
+              .map((line) => line.trim()).filter(Boolean).map((line, index) => (
+                <TreatmentInstructionLine key={index} line={line} />
+              ))}
+          </View>
           {!!stage.dosage_note && (
             <Text style={styles.dosage}>
               Hóa chất / liều lượng: {stage.dosage_note}
@@ -64,15 +61,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.card,
-    overflow: "hidden",
+    borderRadius: 16,
+    overflow: "hidden"
   },
   header: {
     minHeight: 64,
     flexDirection: "row",
     alignItems: "center",
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.md
   },
   number: {
     width: 30,
@@ -80,36 +77,44 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.lightMint,
+    backgroundColor: colors.lightMint
   },
-  numberText: { ...typography.label, color: colors.primary },
-  heading: { flex: 1, minWidth: 0 },
-  title: { ...typography.label, color: colors.textPrimary },
-  days: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
+  numberText: {
+    ...typography.label,
+    color: colors.primary
+  },
+  heading: {
+    flex: 1,
+    minWidth: 0
+  },
+  title: {
+    ...typography.label,
+    color: colors.textPrimary
+  },
+  days: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2
+  },
   content: {
     borderTopWidth: 1,
     borderTopColor: colors.borderLight,
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.md
   },
-  instruction: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-  },
-  body: { ...typography.body, flex: 1, color: colors.textSecondary },
+  instructions: { gap: spacing.xs },
   note: {
     ...typography.caption,
-    color: "#946017",
+    color: colors.statusWarning,
     backgroundColor: colors.warmPeachBg,
     borderRadius: radius.sm,
-    padding: spacing.md,
+    padding: spacing.md
   },
   dosage: {
     ...typography.label,
     color: colors.primaryLight,
     backgroundColor: colors.lightMint,
     borderRadius: radius.sm,
-    padding: spacing.md,
-  },
+    padding: spacing.md
+  }
 });

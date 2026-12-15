@@ -4,6 +4,7 @@ const AppError = require("../utils/app-error");
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const parse = multer({
   storage: multer.memoryStorage(),
+  defParamCharset: "utf8",
   limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1, fields: 3, parts: 4 },
 }).single("document");
 
@@ -19,7 +20,8 @@ const uploadTreatmentDocument = (req, res, next) =>
       );
     if (!req.file) return next();
     const name = req.file.originalname || "";
-    const isDocx = name.toLowerCase().endsWith(".docx") &&
+    const isDocx =
+      name.toLowerCase().endsWith(".docx") &&
       req.file.buffer.subarray(0, 2).toString("ascii") === "PK";
     if (!isDocx)
       return next(

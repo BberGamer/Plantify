@@ -5,6 +5,7 @@ const userPlantSchema = new mongoose.Schema(
     user_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     plant_id: { type: mongoose.Schema.Types.ObjectId, ref: "Plant", default: null },
     plant_nickname: { type: String, required: true, trim: true, maxlength: 150 },
+    plant_nickname_key: { type: String, select: false },
     custom_species_name: { type: String, trim: true, default: "", maxlength: 200 },
     category_id: { type: mongoose.Schema.Types.ObjectId, ref: "PlantCategory", default: null },
     species_snapshot: {
@@ -20,7 +21,6 @@ const userPlantSchema = new mongoose.Schema(
     },
     health_status: { type: String, enum: ["healthy", "treatment"], default: "healthy" },
     is_under_treatment: { type: Boolean, default: false },
-    acquisition_date: { type: Date, default: null },
     archived_at: { type: Date, default: null },
     free_slot: { type: Number, min: 0, max: 2, validate: Number.isInteger },
   },
@@ -30,4 +30,6 @@ const userPlantSchema = new mongoose.Schema(
 userPlantSchema.index({ user_id: 1, archived_at: 1, created_at: -1, _id: -1 });
 userPlantSchema.index({ user_id: 1, free_slot: 1 }, { unique: true,
   partialFilterExpression: { free_slot: { $type: "number" }, archived_at: null } });
+userPlantSchema.index({ user_id: 1, plant_nickname_key: 1 }, { unique: true,
+  partialFilterExpression: { plant_nickname_key: { $type: "string" }, archived_at: null } });
 module.exports = mongoose.model("UserPlant", userPlantSchema, "user_plants");

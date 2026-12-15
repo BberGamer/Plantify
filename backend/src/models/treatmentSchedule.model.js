@@ -80,6 +80,7 @@ const treatmentTaskSchema = new mongoose.Schema(
       default: "",
     },
     status: { type: String, enum: TASK_STATUSES, default: "pending" },
+    completed_step_count: { type: Number, min: 0, default: 0, validate: Number.isInteger },
     completed_at: { type: Date, default: null },
   },
   { _id: true, id: false },
@@ -93,11 +94,6 @@ const carePauseSnapshotSchema = new mongoose.Schema(
       required: true,
     },
     was_paused: { type: Boolean, required: true },
-    previous_pause_reason: {
-      type: String,
-      enum: ["manual", "treatment", null],
-      default: null,
-    },
   },
   { _id: false, id: false },
 );

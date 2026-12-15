@@ -8,9 +8,10 @@ const treatmentService = {
     return response.data;
   },
 
-  createPreview: async ({ diseaseId, plantId, diagnosisId }) => {
+  createPreview: async ({ diseaseId, plantId, diagnosisId, candidateRank }) => {
     const payload = { disease_id: diseaseId, plant_id: plantId };
     if (diagnosisId) payload.diagnosis_id = diagnosisId;
+    if (candidateRank !== undefined) payload.candidate_rank = candidateRank;
     return (await api.post("/treatments/preview", payload, { timeout: 70000 })).data;
   },
 
@@ -20,6 +21,8 @@ const treatmentService = {
     previewToken,
     diagnosisId,
     startDate,
+    scheduleId,
+    sessionContext,
   }) => {
     const payload = {
       user_plant_id: userPlantId,
@@ -28,23 +31,25 @@ const treatmentService = {
     };
     if (diagnosisId) payload.diagnosis_id = diagnosisId;
     if (startDate) payload.start_date = startDate;
-    const response = await api.post("/treatments/schedules", payload);
+    if (scheduleId) payload.schedule_id = scheduleId;
+    const response = await api.post("/treatments/schedules", payload, { sessionContext });
     return response.data;
   },
 
-  getSchedule: async (id) => {
-    const response = await api.get(`/treatments/schedules/${id}`);
+  getSchedule: async (id, sessionContext) => {
+    const response = await api.get(`/treatments/schedules/${id}`, { sessionContext });
     return response.data;
   },
 
-  activateSchedule: async (id) => {
-    const response = await api.post(`/treatments/schedules/${id}/activate`);
+  activateSchedule: async (id, sessionContext) => {
+    const response = await api.post(`/treatments/schedules/${id}/activate`, undefined, { sessionContext });
     return response.data;
   },
 
-  completeTask: async (scheduleId, taskId) => {
+  completeTask: async (scheduleId, taskId, step) => {
     const response = await api.patch(
-      `/treatments/schedules/${scheduleId}/tasks/${taskId}/complete`,
+      `/treatments/schedules/${scheduleId}/tasks/${taskId}/${step ? "complete-step" : "complete"}`,
+      step,
     );
     return response.data;
   },

@@ -3,5 +3,5 @@ import FeedbackDetailScreen from "../../../src/components/feedback/FeedbackDetai
 
 export default function ManagerFeedbackDetailRoute() {
   const { id } = useLocalSearchParams();
-  return <FeedbackDetailScreen key={id} id={id} manager />;
+  return <FeedbackDetailScreen key={id} id={id} reviewer="manager" />;
 }

@@ -1,9 +1,9 @@
 const v = require("./common");
+const { normalizeImageUrls } = require("./catalog-images");
 const fields = [
   "category_id",
   "common_name",
   "scientific_name",
-  "diagnosis_aliases",
   "botanical_family",
   "description",
   "plant_image",
@@ -13,13 +13,14 @@ const fields = [
 ];
 const payload = (input, creating = false) => {
   v.object(input);
+  // Quan hệ cây–bệnh có một luồng ghi duy nhất ở CRUD bệnh để đồng bộ mapping.
+  if (input.common_disease_ids !== undefined)
+    v.invalid("common_disease_ids", "Hãy chỉnh danh sách cây liên quan tại màn quản lý bệnh.");
   const result = {};
-  if (input.diagnosis_aliases !== undefined &&
-      (!Array.isArray(input.diagnosis_aliases) || input.diagnosis_aliases.length > 50 ||
-       input.diagnosis_aliases.some(x => typeof x !== "string" || !x.trim() || x.length > 200)))
-    v.invalid("diagnosis_aliases");
   for (const field of fields)
     if (input[field] !== undefined) result[field] = input[field];
+  if (input.image_urls !== undefined)
+    result.image_urls = normalizeImageUrls(input.image_urls);
   for (const field of ["common_name", "scientific_name"]) {
     if (creating || result[field] !== undefined)
       result[field] = v.text(result[field], field);

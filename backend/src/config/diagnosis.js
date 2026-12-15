@@ -2,7 +2,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const AppError = require("../utils/app-error");
-const getDiagnosisConfig = (env = process.env, { identification = false } = {}) => {
+const getDiagnosisConfig = (env = process.env, { identification = false, inputCheck = false } = {}) => {
   try {
     const url = new URL(env.DIAGNOSIS_INFERENCE_URL || "http://127.0.0.1:8001");
     const timeoutMs = Number(env.DIAGNOSIS_TIMEOUT_MS || 20000);
@@ -17,6 +17,8 @@ const getDiagnosisConfig = (env = process.env, { identification = false } = {}) 
       timeoutMs > 60000
     )
       throw new Error();
+    const baseUrl = url.toString().replace(/\/$/, "");
+    if (inputCheck) return { inferenceUrl: `${baseUrl}/check-input`, timeoutMs };
     const score = (key) => {
       const value = env[key];
       const number =
@@ -36,26 +38,9 @@ const getDiagnosisConfig = (env = process.env, { identification = false } = {}) 
       thresholds.unrecognized_below >= thresholds.min_confidence
     )
       throw new Error();
-    const guard = env.DIAGNOSIS_REQUIRE_INPUT_GUARD;
-    if (guard !== undefined && !["true", "false"].includes(guard))
-      throw new Error();
-    const inputGuard =
-      guard === "true"
-        ? {
-            minSimilarity: score("DIAGNOSIS_GUARD_MIN_SIMILARITY"),
-            minMargin: score("DIAGNOSIS_GUARD_MIN_MARGIN"),
-          }
-        : null;
-    if (
-      inputGuard &&
-      (inputGuard.minSimilarity <= 0 || inputGuard.minMargin <= 0)
-    )
-      throw new Error();
     return {
       thresholds,
-      inputGuard,
-      requireInputGuard: guard === "true",
-      inferenceUrl: `${url.toString().replace(/\/$/, "")}/predict`,
+      inferenceUrl: `${baseUrl}/predict`,
       timeoutMs,
     };
   } catch {

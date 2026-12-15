@@ -1,8 +1,12 @@
+const catalogAi = require("./catalog-ai.service");
+const withTransactionResult = require("../utils/transaction-result");
 const AppError = require("../utils/app-error");
 // services/disease.service.js - Nghiệp vụ đọc danh mục bệnh cây
 const mongoose = require("mongoose");
 const Disease = require("../models/disease.model");
 const Plant = require("../models/plant.model");
+const TreatmentProtocol = require("../models/treatmentProtocol.model");
+const TreatmentSchedule = require("../models/treatmentSchedule.model");
 
 const DISEASE_STATUSES = ["active", "inactive"];
 const PATHOGEN_TYPES = [
@@ -16,8 +20,9 @@ const PATHOGEN_TYPES = [
 ];
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
+const { normalizeImageUrls } = require("../validators/catalog-images");
+const { imageFields, catalogImageUrls } = require("./catalog-photo.service");
 const DISEASE_FIELDS = [
-  "diagnosis_aliases",
   "disease_name",
   "scientific_name",
   "pathogen_type",
@@ -117,7 +122,7 @@ const getDiseases = async (query = {}, managerView = false) => {
   const skip = (page - 1) * limit;
 
   const [diseases, total] = await Promise.all([
-    Disease.find(filter)
+    Disease.find(filter).select("-content_status")
       .sort({ disease_name: 1, _id: 1 })
       .skip(skip)
       .limit(limit)
@@ -163,7 +168,7 @@ const getDiseaseById = async (id, managerView = false, session = null) => {
   const filter = { _id: id };
   if (!managerView) filter.status = "active";
 
-  const disease = await Disease.findOne(filter).session(session).lean();
+  const disease = await Disease.findOne(filter).select("-content_status").session(session).lean();
   if (!disease) throw createError("Không tìm thấy bệnh cây này.", 404);
 
   const plantFilter = { common_disease_ids: disease._id };
@@ -175,17 +180,14 @@ const getDiseaseById = async (id, managerView = false, session = null) => {
     .session(session)
     .lean();
 
-  return { ...disease, plants };
+  const { example_images, ...detail } = disease;
+  return { ...detail, plants, image_urls: catalogImageUrls(disease, "disease_image_url") };
 };
 
 const normalizeDiseaseInput = (input = {}) => {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw createError("Dữ liệu bệnh cây không hợp lệ.", 400);
   }
-  if (input.diagnosis_aliases !== undefined &&
-      (!Array.isArray(input.diagnosis_aliases) || input.diagnosis_aliases.length > 50 ||
-       input.diagnosis_aliases.some(x => typeof x !== "string" || !x.trim() || x.length > 200)))
-    throw createError("Tên đối chiếu chẩn đoán không hợp lệ.", 400);
 
   const requiredFields = ["disease_name", "typical_symptoms"];
   for (const field of requiredFields) {
@@ -244,6 +246,8 @@ const normalizeDiseaseInput = (input = {}) => {
   for (const field of DISEASE_FIELDS) {
     if (input[field] !== undefined) diseaseData[field] = input[field];
   }
+  if (input.image_urls !== undefined)
+    diseaseData.image_urls = normalizeImageUrls(input.image_urls);
   diseaseData.disease_name = input.disease_name.trim();
   diseaseData.typical_symptoms = input.typical_symptoms.trim();
   for (const field of optionalStringFields) {
@@ -293,11 +297,7 @@ const synchronizeDiseasePlants = async (diseaseId, plantIds, session) => {
 
 const runDiseaseMutation = async (operation) => {
   try {
-    let result;
-    await mongoose.connection.transaction(async (session) => {
-      result = await operation(session);
-    });
-    return result;
+    return await withTransactionResult(operation);
   } catch (error) {
     if (error?.code === 11000) {
       throw createError("Tên bệnh đã tồn tại.", 409);
@@ -307,13 +307,17 @@ const runDiseaseMutation = async (operation) => {
 };
 
 const createDisease = async (input) => {
+  const ids = await catalogAi.validateIds(input?.ai_class_ids);
   const { diseaseData, plantIds } = normalizeDiseaseInput(input);
   return runDiseaseMutation(async (session) => {
     await assertDiseaseNameAvailable(diseaseData.disease_name, null, session);
     await assertPlantsExist(plantIds, session);
 
-    const [disease] = await Disease.create([diseaseData], { session });
+    const [disease] = await Disease.create([
+      { ...diseaseData, ...imageFields(diseaseData, null, "disease_image_url") },
+    ], { session });
     await synchronizeDiseasePlants(disease._id, plantIds, session);
+    await catalogAi.synchronize("disease", disease, ids, session);
     return getDiseaseById(disease._id, true, session);
   });
 };
@@ -322,6 +326,7 @@ const updateDisease = async (id, input) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw createError("Định dạng ID bệnh không hợp lệ.", 400);
   }
+  const ids = await catalogAi.validateIds(input?.ai_class_ids);
   const { diseaseData, plantIds } = normalizeDiseaseInput(input);
 
   return runDiseaseMutation(async (session) => {
@@ -331,9 +336,10 @@ const updateDisease = async (id, input) => {
     await assertDiseaseNameAvailable(diseaseData.disease_name, id, session);
     await assertPlantsExist(plantIds, session);
 
-    Object.assign(disease, diseaseData);
+    Object.assign(disease, diseaseData, imageFields(diseaseData, disease, "disease_image_url"));
     await disease.save({ session });
     await synchronizeDiseasePlants(disease._id, plantIds, session);
+    await catalogAi.synchronize("disease", disease, ids, session);
     return getDiseaseById(id, true, session);
   });
 };
@@ -351,6 +357,10 @@ const deleteDisease = async (id) => {
       .lean();
     if (!disease) throw createError("Không tìm thấy bệnh cây này.", 404);
 
+    await catalogAi.assertCanDelete("disease", id, session);
+    if (await TreatmentProtocol.exists({ disease_id: id }).session(session) ||
+        await TreatmentSchedule.exists({ disease_id: id }).session(session))
+      throw new AppError("CATALOG_IN_USE", 409, "Bệnh đang có phác đồ hoặc lịch điều trị. Hãy tạm ẩn thay vì xóa.");
     await Disease.deleteOne({ _id: disease._id }, { session });
     await Plant.updateMany(
       { common_disease_ids: disease._id },

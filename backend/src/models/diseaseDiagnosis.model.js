@@ -1,7 +1,24 @@
 const mongoose = require("mongoose");
+const { Schema } = mongoose;
+
+const predictionSnapshot = new Schema({
+  title: { type: String, required: true },
+  confidence: { type: Number, required: true, min: 0, max: 1 },
+  plant_id: { type: Schema.Types.ObjectId, default: null },
+  disease_id: { type: Schema.Types.ObjectId, default: null },
+}, { _id: false });
+
+const planSelection = new Schema({
+  rank: { type: Number, required: true, min: 1, max: 3 },
+  user_plant_id: { type: Schema.Types.ObjectId, ref: "UserPlant", required: true },
+  saved_at: { type: Date, required: true },
+}, { _id: false });
 
 const diagnosisSchema = new mongoose.Schema(
   {
+    result_kind: { type: String, enum: ["plant", "disease"], default: "disease", immutable: true },
+    scan_request_key: { type: String, immutable: true, select: false },
+    scan_request_hash: { type: String, immutable: true, select: false },
     user_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -22,11 +39,22 @@ const diagnosisSchema = new mongoose.Schema(
     disease_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Disease",
-      required: true,
+      required: function () { return this.result_kind === "disease" && !this.is_healthy; },
       immutable: true,
     },
-    class_id: { type: Number, required: true, min: 0, immutable: true },
-    class_name: { type: String, required: true, trim: true, immutable: true },
+    is_healthy: { type: Boolean, default: false, immutable: true },
+    predictions: { type: [predictionSnapshot], default: undefined, immutable: true },
+    plan_selections: { care: planSelection, treatment: planSelection },
+    treatment_candidates: {
+      type: [new mongoose.Schema({
+        plant_id: { type: mongoose.Schema.Types.ObjectId, ref: "Plant", required: true },
+        disease_id: { type: mongoose.Schema.Types.ObjectId, ref: "Disease", required: true },
+      }, { _id: false })],
+      default: undefined,
+      immutable: true,
+    },
+    class_id: { type: Number, required: function () { return this.result_kind !== "plant"; }, min: 0, immutable: true },
+    class_name: { type: String, required: function () { return this.result_kind !== "plant"; }, trim: true, immutable: true },
     confidence: {
       type: Number,
       required: true,
@@ -62,7 +90,17 @@ const diagnosisSchema = new mongoose.Schema(
   },
 );
 
+diagnosisSchema.pre("validate", function (next) {
+  if ((this.result_kind === "plant" || this.is_healthy) && this.disease_id)
+    this.invalidate("disease_id", "Kết quả này không có bệnh ở dự đoán đầu tiên.");
+  next();
+});
+
 diagnosisSchema.index({ user_id: 1, created_at: -1 });
+diagnosisSchema.index({ user_id: 1, scan_request_key: 1 }, {
+  unique: true,
+  partialFilterExpression: { scan_request_key: { $type: "string" } },
+});
 diagnosisSchema.index({ plant_id: 1, disease_id: 1, created_at: -1 });
 
 module.exports = mongoose.model(

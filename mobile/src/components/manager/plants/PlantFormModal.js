@@ -1,11 +1,12 @@
+import CatalogAiPicker from "../CatalogAiPicker";
+import { FormModalFrame } from "../../common/ModalFrames";
+import CatalogImageFields from "../CatalogImageFields";
+import { componentStyles } from "../../../theme/componentStyles";
+import { radius } from "../../../theme";
 import { spacing } from "../../../theme/tokens";
 // PlantFormModal.js - Giao diện PlantFormModal của màn hình quản lý cây.
 
 import {
-  Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -14,11 +15,15 @@ import {
 } from "react-native";
 import { Button, Text } from "react-native-paper";
 import FormField from "../../common/FormField";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import PlantCareFields from "./PlantCareFields";
 import { colors } from "../../../theme/colors";
 
 export default function PlantFormModal({
+  ai,
+  loading,
+  ready,
+  onRetryDetail,
   visible,
   editing,
   form,
@@ -32,31 +37,24 @@ export default function PlantFormModal({
   onFieldChange,
   onCareChange,
   onRetryCategories,
-  photo,
   onChoosePhoto,
-  onRemovePhoto,
 }) {
-  const close = () => { if (!saving) onClose(); };
-  const imageUri = photo?.uri || form.plant_image || null;
-  const hasImage = typeof imageUri === "string" && imageUri.trim().length > 0;
+  const locked = saving || loading || !ready;
+  const close = () => {
+    if (!saving) onClose();
+  };
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={close}
-    >
-      <SafeAreaView style={styles.modalSafe}>
-        <KeyboardAvoidingView
-          style={styles.modalSafe}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
+    <FormModalFrame visible={visible} onRequestClose={close}>
           <View style={styles.modalHeader}>
-            <Button onPress={close} disabled={saving}>Hủy</Button>
+            <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} onPress={close} disabled={saving}>
+              Hủy
+            </Button>
             <Text style={styles.modalTitle}>
               {editing ? "Cập nhật cây" : "Thêm cây mới"}
             </Text>
-            <Button onPress={onSave} disabled={saving} loading={saving}>Lưu</Button>
+            <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button} onPress={onSave} disabled={locked || !ai.ready} loading={saving}>
+              Lưu
+            </Button>
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
@@ -67,6 +65,8 @@ export default function PlantFormModal({
                 {error}
               </Text>
             )}
+            {loading && <Text>Đang tải thông tin cây…</Text>}
+            {!loading && !ready && <Button onPress={onRetryDetail}>Thử tải lại chi tiết cây</Button>}
             <Text style={styles.fieldLabel}>Danh mục *</Text>
             {categoriesLoading && (
               <Text style={styles.fieldLabel}>Đang tải danh mục…</Text>
@@ -76,7 +76,7 @@ export default function PlantFormModal({
                 <Text style={styles.error} accessibilityRole="alert">
                   {categoriesError}
                 </Text>
-                <Button
+                <Button style={componentStyles.buttonShape} contentStyle={componentStyles.button}
                   onPress={onRetryCategories}
                   disabled={saving || categoriesLoading}
                   textColor={colors.primary}
@@ -99,7 +99,7 @@ export default function PlantFormModal({
                       styles.categoryChipActive,
                   ]}
                   onPress={() => onFieldChange("category_id", category._id)}
-                  disabled={saving}
+                  disabled={locked}
                 >
                   <Text
                     style={[
@@ -131,7 +131,7 @@ export default function PlantFormModal({
                     label={label}
                     value={form[key]}
                     onChangeText={(value) => onFieldChange(key, value)}
-                    disabled={saving}
+                    disabled={locked}
                     accessibilityLabel={label}
                     placeholder={label.replace(" *", "")}
                     placeholderTextColor={colors.textMuted}
@@ -143,41 +143,20 @@ export default function PlantFormModal({
                 </View>
               );
             })}
-            <View style={styles.photoSection}>
-              <Text style={styles.fieldLabel}>Hình ảnh cây</Text>
-              {hasImage ? (
-                <Image
-                  source={{ uri: imageUri }}
-                  style={styles.photoPreview}
-                  accessibilityLabel="Ảnh cây đã chọn"
-                />
-              ) : (
-                <View style={styles.photoPlaceholder}>
-                  <Text style={styles.photoHint}>Chưa có hình ảnh cây</Text>
-                </View>
-              )}
-              <Button
-                mode="outlined"
-                icon="image-plus"
-                disabled={saving}
-                onPress={onChoosePhoto}
-              >
-                {hasImage ? "Chọn ảnh khác từ máy" : "Tải ảnh từ máy"}
-              </Button>
-              <Text style={styles.photoHint}>JPG / PNG · Tối đa 10 MB · Ảnh được tải lên khi lưu cây</Text>
-              {hasImage ? (
-                <Button disabled={saving} onPress={onRemovePhoto}>
-                  {photo ? "Bỏ ảnh đã chọn" : "Xóa ảnh hiện tại"}
-                </Button>
-              ) : null}
-            </View>
+            <CatalogAiPicker ai={ai} disabled={locked} />
+            <CatalogImageFields
+              images={form.images}
+              disabled={locked}
+              onChange={(images) => onFieldChange("images", images)}
+              onChoosePhoto={onChoosePhoto}
+            />
             <PlantCareFields
               value={form.care_requirements}
-              disabled={saving}
+              disabled={locked}
               onChange={onCareChange}
             />
             <View style={styles.publishRow}>
-              <View>
+              <View style={styles.publishCopy}>
                 <Text style={styles.fieldLabel}>Hiển thị công khai</Text>
                 <Text style={styles.publishHint}>
                   Cho phép cây xuất hiện trong danh mục công khai
@@ -186,73 +165,141 @@ export default function PlantFormModal({
               <Switch
                 value={!!form.is_published}
                 onValueChange={(value) => onFieldChange("is_published", value)}
-                disabled={saving}
+                disabled={locked}
                 accessibilityLabel="Hiển thị công khai"
                 trackColor={{ true: colors.primaryLight }}
               />
             </View>
           </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </Modal>
+    </FormModalFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  modalSafe: { flex: 1, backgroundColor: colors.background },
+  modalSafe: {
+    flex: 1,
+    backgroundColor: colors.background
+  },
   modalHeader: {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+    gap: 8,
+    flexWrap: "wrap",
     paddingHorizontal: spacing.xl,
     paddingVertical: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.border
   },
-  modalTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: "800" },
-  form: { padding: 19, paddingBottom: 45 },
+  modalTitle: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  form: {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+    padding: 24,
+    paddingBottom: 45
+  },
   fieldLabel: {
     color: colors.textPrimary,
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 20,
     fontWeight: "700",
-    marginBottom: 7,
+    marginBottom: 7
   },
-  multilineInput: { minHeight: 78 },
-  photoSection: { gap: 10, marginBottom: 22 },
-  photoPreview: { width: "100%", height: 200, borderRadius: 16, backgroundColor: colors.lightMint, resizeMode: "contain" },
-  photoPlaceholder: { height: 110, borderWidth: 1, borderStyle: "dashed", borderColor: colors.inputBorder, borderRadius: 16, justifyContent: "center", alignItems: "center", backgroundColor: colors.white },
-  photoHint: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
-  categoryScroll: { flexGrow: 0, marginBottom: 19 },
+  multilineInput: {
+    minHeight: 78
+  },
+  photoSection: {
+    gap: 10,
+    marginBottom: 22
+  },
+  photoPreview: {
+    width: "100%",
+    height: 200,
+    borderRadius: 16,
+    backgroundColor: colors.lightMint,
+    resizeMode: "contain"
+  },
+  photoPlaceholder: {
+    height: 110,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.inputBorder,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.white
+  },
+  photoHint: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 20
+  },
+  categoryScroll: {
+    flexGrow: 0,
+    marginBottom: 19
+  },
   categoryChip: {
+    minHeight: 44,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 20,
+    borderRadius: radius.input,
     paddingHorizontal: 13,
     paddingVertical: spacing.sm,
     marginRight: spacing.sm,
-    backgroundColor: colors.white,
+    backgroundColor: colors.white
   },
   categoryChipActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    borderColor: colors.primary
   },
-  categoryChipText: { color: colors.textSecondary, fontSize: 12 },
-  categoryChipTextActive: { color: colors.white, fontWeight: "700" },
+  categoryChipText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 20
+  },
+  categoryChipTextActive: {
+    color: colors.white,
+    fontWeight: "700"
+  },
   noCategories: {
     color: colors.statusError,
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 20,
     marginTop: -12,
-    marginBottom: 18,
+    marginBottom: 18
   },
   publishRow: {
+    gap: 16,
+    flexWrap: "wrap",
     borderTopWidth: 1,
     borderTopColor: colors.border,
     marginTop: spacing.xs,
     paddingTop: 15,
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "center"
   },
-  publishHint: { color: colors.textSecondary, fontSize: 11, marginTop: -3 },
-  error: { color: colors.statusError, marginBottom: spacing.md },
+  publishHint: {
+    maxWidth: 480,
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: -3
+  },
+  error: {
+    color: colors.statusError,
+    marginBottom: spacing.md
+  },
+  publishCopy: {
+    flex: 1,
+    minWidth: 160
+  }
 });
