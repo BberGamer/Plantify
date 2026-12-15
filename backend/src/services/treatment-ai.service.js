@@ -257,11 +257,8 @@ const createCustomerPreview = async (userId, input) => {
   v.id(userId, "user_id");
   const diseaseId = v.id(input.disease_id, "disease_id");
   const plantId = v.id(input.plant_id, "plant_id");
-  const diagnosisId = input.diagnosis_id
-    ? v.id(input.diagnosis_id, "diagnosis_id")
-    : null;
+  const diagnosisId = v.id(input.diagnosis_id, "diagnosis_id");
   const rank = validateCandidateRank(input.candidate_rank);
-  if (rank !== undefined && !diagnosisId) v.invalid("diagnosis_id");
   await assertTreatmentCandidate(diagnosisId, userId, plantId, diseaseId, null, rank);
   const plant = await Plant.findById(plantId)
     .select("common_name is_published")

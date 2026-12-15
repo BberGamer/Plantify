@@ -15,6 +15,9 @@ const diagnosisPhotos = require("../integrations/diagnosis-photo.service");
 const { sampleCatalogImages } = require("./catalog-photo.service");
 const { beginScan, saveScan } = require("./scan-quota.service");
 
+const hasTreatmentConfidence = (score) =>
+  Number.isFinite(score) && score >= 0.6 && score <= 1;
+
 // Mục đích: Tạo lỗi kết quả model không hợp lệ.
 // Cách chạy: Trả AppError 502 khi dữ liệu không khớp hợp đồng hoặc taxonomy.
 const invalidResponse = () =>
@@ -294,7 +297,7 @@ const createCatalogEnricher =
           "Danh mục cây/bệnh đã bị ẩn, thiếu nội dung định danh hoặc thiếu liên kết hợp lệ.",
         );
       }
-      const treatmentAvailable = Boolean(disease);
+      const treatmentAvailable = Boolean(disease) && hasTreatmentConfidence(candidate.confidence);
       return {
         ...candidate,
         plant_id: String(plant._id),
@@ -508,7 +511,8 @@ const historyPredictions = (row, detail) => row.predictions?.map((candidate, ind
   ...(detail ? {
     plant_id: candidate.plant_id ? String(candidate.plant_id) : null,
     disease_id: candidate.disease_id ? String(candidate.disease_id) : null,
-    treatment_available: Boolean(candidate.disease_id && (row.treatment_candidates ?? [row]).some((entry) =>
+    treatment_available: Boolean(candidate.disease_id && hasTreatmentConfidence(candidate.confidence) &&
+      (row.treatment_candidates ?? [row]).some((entry) =>
       String(entry.plant_id) === String(candidate.plant_id) && String(entry.disease_id) === String(candidate.disease_id))),
   } : {}),
 }));
@@ -572,7 +576,7 @@ function predictionRank(diagnosis, plantId, diseaseId, rank) {
 }
 
 const assertTreatmentCandidate = async (diagnosisId, userId, plantId, diseaseId, session, rank) => {
-  if (!diagnosisId) return;
+  if (!diagnosisId) validate.invalid("diagnosis_id", "Cần kết quả chẩn đoán để tạo phác đồ.");
   const diagnosis = await getOwnedDiagnosis(diagnosisId, userId, session);
   const candidates = diagnosis.treatment_candidates ?? [diagnosis];
   const matchingDisease = candidates.filter((candidate) =>
@@ -582,9 +586,20 @@ const assertTreatmentCandidate = async (diagnosisId, userId, plantId, diseaseId,
     throw new AppError("DIAGNOSIS_DISEASE_MISMATCH", 400, "Bệnh được chọn không có trong kết quả chẩn đoán.");
   if (!matchingDisease.some((candidate) => String(candidate.plant_id) === String(plantId)))
     throw new AppError("DIAGNOSIS_PLANT_MISMATCH", 400, "Cây được chọn không khớp với dự đoán bệnh.");
-  if (rank !== undefined && diagnosis.predictions?.length &&
-      !predictionRank(diagnosis, plantId, diseaseId, rank))
+  const selectedRank = predictionRank(diagnosis, plantId, diseaseId, rank);
+  if (diagnosis.predictions?.length && !selectedRank)
     validate.invalid("candidate_rank", "Thứ hạng không khớp gợi ý cây và bệnh đã chọn.");
+  // Bản ghi cũ chỉ lưu độ tin cậy của dự đoán đứng đầu.
+  const matchesLegacy = !diagnosis.predictions?.length && (rank === undefined || rank === 1) &&
+    String(diagnosis.plant_id) === String(plantId) &&
+    String(diagnosis.disease_id) === String(diseaseId);
+  const selected = matchesLegacy ? diagnosis : diagnosis.predictions?.[selectedRank - 1];
+  if (!hasTreatmentConfidence(selected?.confidence))
+    throw new AppError(
+      "DIAGNOSIS_LOW_CONFIDENCE",
+      400,
+      "Cần độ tin cậy từ 60% để tạo phác đồ và lịch điều trị. Vui lòng chụp lại lá bệnh rõ hơn.",
+    );
   return diagnosis;
 };
 
@@ -833,7 +848,7 @@ const createDiagnosisService = ({
     const isPlant = result.result_kind === "plant";
     const treatmentCandidates = !isPlant && prediction
       ? result.alternatives.slice(0, 3)
-        .filter((candidate) => candidate.plant_id && candidate.disease_id && candidate.treatment_available)
+        .filter((candidate) => candidate.plant_id && candidate.disease_id)
         .map((candidate) => ({ plant_id: candidate.plant_id, disease_id: candidate.disease_id }))
       : [];
     // Lưu ứng viên cùng ảnh để xác thực lựa chọn tạo phác đồ mà vẫn giữ dự đoán gốc.

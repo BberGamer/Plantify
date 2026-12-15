@@ -7,7 +7,7 @@ Plantify giúp người dùng quản lý vườn cây, nhận diện cây và g�
 1. **Quét ảnh.** MobileCLIP kiểm tra cây hoặc lá có phải chủ thể của ảnh. YOLO26m phân loại ảnh đạt yêu cầu, rồi backend đối chiếu nhãn với danh mục cây và bệnh. Kết quả đủ tin cậy được lưu vào lịch sử. Nếu chưa đủ, app hướng dẫn chụp lại.
 2. **Quản lý vườn.** Thêm cây từ danh mục, từ kết quả quét hoặc nhập tay. Có thể thêm nhiều cây cùng loài, mỗi cây có tên riêng trong vườn.
 3. **Chăm sóc.** Tạo lịch thủ công hoặc xem trước lịch theo tài liệu DOCX rồi áp dụng cho cây. App theo dõi từng lần hoàn thành trong chu kỳ chăm sóc.
-4. **Điều trị.** Xem trước phác đồ, chọn cây cùng loài trong vườn rồi tạo và bắt đầu lịch. App làm nổi bật bước cần làm tiếp, tạm dừng lịch chăm sóc của cây trong đợt điều trị và khôi phục khi kết thúc.
+4. **Điều trị.** Chỉ gợi ý bệnh có độ tin cậy từ 60% mới cho phép tạo phác đồ và lịch điều trị. Xem trước phác đồ, chọn cây cùng loài trong vườn rồi bắt đầu lịch. App làm nổi bật bước tiếp theo, tạm dừng lịch chăm sóc trong đợt điều trị và khôi phục khi kết thúc.
 
 Trang chủ hiển thị thời tiết theo tỉnh hoặc thành phố qua OpenWeather. App còn có nhắc việc, chat AI, góp ý kết quả quét và ví nạp qua SePay để mua VIP.
 

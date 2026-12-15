@@ -126,7 +126,7 @@ export default function useTreatmentPreview({ diseaseId, plantId, userPlantId, d
     }
     update({ loading: true, error: "", generating: false, applying: false,
       recovering: !!attempt, recoveryError: "" });
-    if (!diseaseId || !plantId) {
+    if (!diseaseId || !plantId || !diagnosisId) {
       update({ loading: false, error: "Kết quả chẩn đoán chưa có đủ thông tin cây và bệnh để tạo phác đồ." });
       return;
     }

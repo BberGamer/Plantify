@@ -3,7 +3,23 @@ const percent = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 2,
 });
 
-export const formatConfidence = (value) => Number.isFinite(value) ? percent.format(value) : "";
+const minTreatmentConfidence = 0.6;
+export const treatmentConfidenceNotice =
+  "Cần độ tin cậy từ 60% để tạo phác đồ và lịch điều trị. Hãy chụp lại lá bệnh rõ hơn.";
+
+export const needsHigherConfidence = (candidate) =>
+  Boolean(candidate?.disease_id) &&
+  (!Number.isFinite(candidate.confidence) || candidate.confidence < minTreatmentConfidence ||
+    candidate.confidence > 1);
+
+export const formatConfidence = (value) => {
+  if (!Number.isFinite(value)) return "";
+  const label = percent.format(value);
+  // Tránh hiển thị 60% cho điểm ngay dưới ngưỡng sau khi làm tròn.
+  return value < minTreatmentConfidence && label === percent.format(minTreatmentConfidence)
+    ? `<${label}`
+    : label;
+};
 
 export const formatPrediction = (prediction) => [
   prediction.title,
