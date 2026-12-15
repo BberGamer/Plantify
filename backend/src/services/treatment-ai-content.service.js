@@ -139,13 +139,39 @@ function documentField(section, name) {
   return line?.slice(prefix.length).trim() || "";
 }
 
-function readBundledPlan(section, diseaseName) {
+function toolsForTask(method, outcome) {
+  const actions = `${method} ${outcome}`;
+  return [
+    /chụp ảnh|so sánh với ảnh/iu.test(actions) && "điện thoại có camera",
+    /ghi (?:số|rõ|lại|nhận|độ|quyết định)|đếm|tổng hợp ảnh/iu.test(actions) && "sổ tay hoặc ứng dụng ghi chú",
+    /cắt\s+tỉa|tỉa\s+bỏ|loại bỏ\s+(?:mô|lá|cành)/iu.test(method) && "kéo tỉa sạch, găng tay",
+    /túi riêng|không ủ/iu.test(actions) && "túi thu gom riêng",
+    /tưới gốc/iu.test(method) && "bình tưới có vòi",
+  ].filter(Boolean).join("; ");
+}
+
+// Tên thương phẩm và hoạt chất được đối chiếu theo cặp cây–bệnh, ngoài đầu ra AI.
+const tomatoLateBlightReference = {
+  product: "Revus Opti 440SC",
+  activeIngredients: "Mandipropamid + Chlorothalonil",
+  source: "https://www.syngenta.com.vn/revus-optir-440sc",
+};
+
+function medicationReference(plantName, diseaseName) {
+  if (nameKey(plantName) !== "ca chua") return null;
+  const aliases = diseaseNames(diseaseName, new Set(["ca chua"]));
+  return aliases.some((name) => ["moc suong", "suong mai", "late blight", "phytophthora infestans"].includes(name))
+    ? tomatoLateBlightReference : null;
+}
+
+function readBundledPlan(section, diseaseName, plantName = "") {
   const duration = documentDuration(section);
   const content = withoutScheduleTimes(section);
   const headings = [...content.matchAll(/^Ngày[ \t]+(\d{1,2})(?:[ \t]*[–—-][ \t]*(.+?))?[ \t]*$/gim)];
   if (!duration || headings.length !== duration ||
       headings.some((heading, index) => Number(heading[1]) !== index + 1)) return null;
 
+  const medication = medicationReference(plantName, diseaseName);
   const tasks = headings.map((heading, index) => {
     const day = Number(heading[1]);
     const block = content.slice(heading.index + heading[0].length, headings[index + 1]?.index);
@@ -153,31 +179,44 @@ function readBundledPlan(section, diseaseName) {
     const method = documentField(block, "Cách thực hiện") || documentField(block, "Công việc") ||
       steps.map(([, , instruction]) => instruction.trim()).join("; ");
     const outcome = documentField(block, "Kết quả cần đạt") || documentField(block, "Kết quả cần ghi nhận");
+    const recordingStep = /chụp ảnh/iu.test(method)
+      ? outcome.replace(/^Chụp ảnh cùng một góc,\s*/iu, "")
+      : outcome;
     const safety = documentField(block, "Lưu ý") || documentField(block, "An toàn");
     const preparation = documentField(block, "Chuẩn bị");
-    const tools = documentField(block, "Dụng cụ");
     if (!method || !safety) return null;
+    const tools = documentField(block, "Dụng cụ") || toolsForTask(method, outcome);
+    const title = (heading[2]?.trim() || method).slice(0, 150);
+    const reviewMedication = /^Ra quyết định xử lý tiếp$/iu.test(title);
+    const medicine = reviewMedication && (medication
+      ? `${medication.product} (${medication.activeIngredients}). Chỉ cân nhắc sau khi xác nhận đúng bệnh và đối chiếu nhãn; dùng đúng liều, cách dùng và thời gian cách ly trên nhãn.`
+      : "Chưa có sản phẩm đã đối chiếu cho cây và bệnh này. Hỏi chuyên gia trước khi dùng thuốc.");
     const watering = /(?:^|[.;]\s*)tưới\b/iu.test(method);
     const water = documentField(block, "Tưới nước") || documentField(block, "Lượng nước") ||
       (watering ? "Theo độ ẩm đất" : "0ml");
     const fertilizer = documentField(block, "Phân bón") || (/(?:^|[.;]\s*)bón\b/iu.test(method)
       ? "Theo nhãn (khi có chỉ định)"
       : "0g");
-    const action = watering && water === "Theo độ ẩm đất"
+    const action = (watering && water === "Theo độ ẩm đất"
       ? "Kiểm tra độ ẩm đất trước khi tưới; " + method
-      : method;
+      : method)
+      .replace(/^(tỉa bỏ|cắt tỉa)(.+?)bằng dụng cụ sạch/iu, "$1$2bằng kéo tỉa sạch")
+      .replace(/^Loại bỏ lá\/cây bệnh nặng và cách ly khỏi cây khỏe\.$/iu,
+        "Dùng kéo tỉa sạch để loại bỏ lá bệnh nặng; Đưa cây bị bệnh nặng ra khỏi khu vực cây khỏe.");
     return {
       day,
-      title: (heading[2]?.trim() || method).slice(0, 150),
+      title,
       method,
       instruction: presentTreatmentInstruction([
         preparation && "Chuẩn bị: " + preparation,
+        tools && "Dụng cụ: " + tools,
         ...(steps.length ? steps.map(([line]) => line.trim()) : ["Bước 1: " + action]),
         "Tưới nước: " + water,
         "Phân bón: " + fertilizer,
-        tools && "Dụng cụ: " + tools,
+        medicine && "Thuốc tham khảo: " + medicine,
+        reviewMedication && medication && "Nguồn thuốc: " + medication.source,
         outcome && "Kết quả cần đạt: " + outcome,
-      ].filter(Boolean).join("\n"), outcome),
+      ].filter(Boolean).join("\n"), recordingStep),
       dosage_note: documentField(block, "Liều lượng"),
       safety_note: safety,
     };
@@ -200,6 +239,46 @@ function readBundledPlan(section, diseaseName) {
     ].filter(Boolean),
   };
 }
+
+const observationTargets = [
+  "vết ướt nước", "viền mốc trắng", "vết bệnh", "vết mới", "đốm", "lá non",
+  "mặt dưới lá", "tán lá", "lá", "cuống", "thân", "quả", "rễ", "vùng gốc",
+];
+
+function observationChoices(task) {
+  const source = ` ${slugifyVietnamese(`${task.title} ${task.instruction}`).replaceAll("-", " ")} `;
+  const targets = [];
+  for (const target of observationTargets) {
+    if (source.includes(` ${slugifyVietnamese(target).replaceAll("-", " ")} `) &&
+      !targets.some((selected) => selected.includes(target))) {
+      targets.push(target);
+    }
+  }
+  const actions = dailySteps(task.instruction).map(([, , text]) => text).join("\n");
+  const options = [];
+  for (const target of targets.slice(0, 3)) {
+    if (!/chụp ảnh/iu.test(actions))
+      options.push(`Chụp ảnh ${target} ở cùng góc để có mốc đối chiếu.`);
+    if (task.day > 1 && !/so sánh|đối chiếu/iu.test(actions))
+      options.push(`Nếu đã có ảnh trước đó, đối chiếu ${target} tại cùng vị trí và ghi lại điểm thay đổi.`);
+  }
+  return options;
+}
+
+function appendObservationSteps(instruction, choices, selected) {
+  if (!Array.isArray(selected) || selected.length > 2 ||
+    selected.some((index) => !Number.isInteger(index) || index < 1 || index > choices.length))
+    return instruction;
+  const steps = dailySteps(instruction);
+  if (!steps.length) return instruction;
+  const last = steps.at(-1);
+  const additions = [...new Set(selected)].slice(0, Math.max(0, 5 - steps.length));
+  const extra = additions.map((index, offset) => `\nBước ${steps.length + offset + 1}: ${choices[index - 1]}`).join("");
+  if (!extra || instruction.length + extra.length > 2000) return instruction;
+  const insertAt = last.index + last[0].length;
+  return instruction.slice(0, insertAt) + extra + instruction.slice(insertAt);
+}
+
 const parsePlantIds = (value) => {
   let values = value;
   if (typeof value === "string") {
@@ -346,6 +425,8 @@ module.exports = {
   documentDuration,
   findBundledDiseaseSection,
   readBundledPlan,
+  observationChoices,
+  appendObservationSteps,
   slugifyVietnamese,
   readPlantDocument,
 };

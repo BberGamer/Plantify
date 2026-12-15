@@ -1,75 +1,67 @@
-﻿# Plantify
+# Plantify
 
-Plantify là ứng dụng hỗ trợ chăm sóc cây trồng, giúp người dùng quản lý vườn cây, nhận diện cây và chẩn đoán bệnh qua ảnh bằng AI. Dự án gồm ứng dụng điện thoại, website quản trị và backend dùng chung.
+Plantify giúp người dùng quản lý vườn cây, nhận diện cây và gợi ý bệnh qua ảnh, lập lịch chăm sóc và theo dõi điều trị.
 
-## Chức năng chính
+## App hoạt động thế nào?
 
-- Nhận diện cây và gợi ý bệnh từ ảnh chụp hoặc ảnh trong thư viện.
-- Tra cứu thông tin cây, bệnh và hướng dẫn chăm sóc.
-- Quản lý cây cá nhân, lịch chăm sóc và thông báo nhắc việc.
-- Tạo phác đồ, lịch điều trị và theo dõi quá trình điều trị.
-- Trò chuyện với AI để tìm hiểu cách chăm sóc cây.
-- Quản lý tài khoản, ví và gói VIP.
-- Gửi phản hồi về kết quả chẩn đoán.
+1. **Quét ảnh.** MobileCLIP kiểm tra cây hoặc lá có phải chủ thể của ảnh. YOLO26m phân loại ảnh đạt yêu cầu, rồi backend đối chiếu nhãn với danh mục cây và bệnh. Kết quả đủ tin cậy được lưu vào lịch sử. Nếu chưa đủ, app hướng dẫn chụp lại.
+2. **Quản lý vườn.** Thêm cây từ danh mục, từ kết quả quét hoặc nhập tay. Có thể thêm nhiều cây cùng loài, mỗi cây có tên riêng trong vườn.
+3. **Chăm sóc.** Tạo lịch thủ công hoặc xem trước lịch theo tài liệu DOCX rồi áp dụng cho cây. App theo dõi từng lần hoàn thành trong chu kỳ chăm sóc.
+4. **Điều trị.** Xem trước phác đồ, chọn cây cùng loài trong vườn rồi tạo và bắt đầu lịch. App làm nổi bật bước cần làm tiếp, tạm dừng lịch chăm sóc của cây trong đợt điều trị và khôi phục khi kết thúc.
 
-## Vai trò người dùng
+Trang chủ hiển thị thời tiết theo tỉnh hoặc thành phố qua OpenWeather. App còn có nhắc việc, chat AI, góp ý kết quả quét và ví nạp qua SePay để mua VIP.
 
-- **Customer:** sử dụng các chức năng chăm sóc cây trên ứng dụng.
-- **Manager:** quản lý danh mục cây, bệnh, nhãn AI, phác đồ và phản hồi.
-- **Admin:** quản lý tài khoản và các nghiệp vụ tài chính.
-
-## Công nghệ
-
-| Thành phần | Công nghệ |
+| Vai trò | Chức năng chính |
 | --- | --- |
-| Ứng dụng điện thoại | React Native, Expo |
-| Website quản trị | React, Vite |
-| Backend | Node.js, Express, Mongoose |
-| Cơ sở dữ liệu | MongoDB |
-| AI nhận diện và chẩn đoán | Python, FastAPI, PyTorch, Ultralytics YOLO |
+| Customer | Quản lý vườn, quét ảnh, chăm sóc và điều trị |
+| Manager | Quản lý danh mục cây, bệnh, nhãn AI, phác đồ và góp ý chẩn đoán |
+| Admin | Quản lý tài khoản, giao dịch, gói VIP và phản hồi tài chính |
+
+**Free** có tối đa 3 cây đang hoạt động trong vườn, 5 cây yêu thích và 5 lượt quét dùng chung cho nhận diện và chẩn đoán. Lượt quét chỉ bị trừ khi kết quả được lưu thành công. **VIP** bỏ các giới hạn này và mở thêm tính năng tạo lịch chăm sóc tự động, lập lịch điều trị và gửi góp ý chẩn đoán.
 
 ## Cấu trúc dự án
 
-```text
-Plantify/
-├── mobile/       Ứng dụng điện thoại
-├── web/          Website quản trị
-├── backend/      REST API và xử lý nghiệp vụ
-└── inference/    Dịch vụ AI xử lý ảnh
-```
+| Thư mục | Thành phần |
+| --- | --- |
+| `mobile/` | Ứng dụng React Native và Expo |
+| `web/` | Website quản trị React và Vite |
+| `backend/` | REST API Node.js, Express và MongoDB qua Mongoose |
+| `inference/` | Dịch vụ xử lý ảnh Python, FastAPI, MobileCLIP và YOLO |
 
-## Luồng AI
+## Chạy local
 
-Người dùng chụp/chọn ảnh → backend gửi ảnh đến dịch vụ Python → MobileCLIP2-S0 kiểm tra cây hoặc lá có phải chủ thể của ảnh → YOLO phân loại ảnh được chấp nhận → backend đối chiếu danh mục trong MongoDB.
+Dùng Node.js 22.13 trở lên trong nhánh 22.x và MongoDB hỗ trợ transaction, chẳng hạn Atlas hoặc replica set. Tạo `backend/.env` từ [file mẫu](backend/.env.example) và cấu hình `MONGO_URI`, `JWT_SECRET`. Cấu hình thêm AI, OpenWeather, email, Firebase hoặc SePay theo tính năng cần chạy.
 
-Model hiện tại là **YOLO26m classification**, gồm **60 nhãn**, sử dụng ảnh đầu vào **384 × 384**. Kết quả chưa đủ chắc chắn sẽ yêu cầu người dùng chụp lại. Kết quả AI mang tính gợi ý, cần đối chiếu với tình trạng thực tế của cây.
-
-YOLO dùng bundle trong `inference/model/`. MobileCLIP dùng `open_clip_model.safetensors` và `open_clip_config.json` trong `inference/input_guard_model/`, hoặc thư mục chỉ định bằng `PLANTIFY_GUARD_MODEL_DIR`. Hai tệp được kiểm SHA-256 khi khởi động. Model, cấu hình `.env` và dữ liệu upload được lưu riêng.
-
-### Chạy dịch vụ AI
-
-Cài dependency trong môi trường Python của dự án. Nếu máy chưa có bundle MobileCLIP, tải đúng phiên bản dưới đây một lần. Dịch vụ xử lý ảnh bằng các model cục bộ.
+Từ thư mục gốc, cài các gói phụ thuộc rồi chạy mỗi dịch vụ ở một terminal riêng.
 
 ```powershell
+npm --prefix backend ci
+npm --prefix mobile ci
+npm --prefix web ci
+```
+
+| Dịch vụ | Lệnh |
+| --- | --- |
+| Backend ở cổng 5000 | `npm --prefix backend run dev` |
+| Expo trên trình duyệt | `npm --prefix mobile run web` |
+| Expo trên Android | `npm --prefix mobile run android` |
+| Web quản trị tại `http://localhost:5173/web/login` | `npm --prefix web run dev` |
+
+Khi chạy trên điện thoại thật, đặt `EXPO_PUBLIC_API_URL=http://<IP-máy-chạy-backend>:5000/api/v1` trong `mobile/.env`. Nếu web quản trị dùng backend khác địa chỉ mặc định, đặt `VITE_API_URL` theo [file mẫu](web/.env.example).
+
+### Chạy nhận diện và chẩn đoán
+
+Đặt bundle YOLO26m của dự án vào `inference/model/`. Từ thư mục gốc, chạy các lệnh PowerShell sau để cài các gói Python, tải MobileCLIP và khởi động inference ở cổng 8001.
+
+```powershell
+py -m venv inference/.venv
 .\inference\.venv\Scripts\python.exe -m pip install -r inference/requirements.txt
 .\inference\.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('timm/MobileCLIP2-S0-OpenCLIP', revision='095906d28bf54d7584dc411e8ffe448f34289e05', allow_patterns=['open_clip_model.safetensors','open_clip_config.json'], local_dir='inference/input_guard_model')"
 .\inference\.venv\Scripts\python.exe -m inference
 ```
 
-`GET /health` trên cổng 8001 trả phiên bản và ngưỡng của bộ lọc. `POST /predict` trả `input_check` cùng dự đoán nếu ảnh được chấp nhận. Khi ảnh bị từ chối hoặc cần chụp lại, phản hồi có `prediction: null` và danh sách kết quả rỗng. Backend cần phiên bản Python có `input_check` để cả hai chế độ quét luôn qua bước kiểm tra ảnh.
+Backend dùng `DIAGNOSIS_INFERENCE_URL=http://127.0.0.1:8001` khi cả hai chạy trên cùng máy. Kết quả quét chỉ mang tính tham khảo.
 
-Khi gửi đóng góp, backend gọi `POST /check-input` cho từng ảnh để lấy kết quả MobileCLIP. Đóng góp được lưu và đưa vào hàng chờ Manager sau khi tất cả ảnh vượt qua bước kiểm tra.
+## Kiểm tra hiện tại
 
-### Kết quả đánh giá bộ lọc
-
-Bộ ảnh đánh giá gồm 231 ảnh từ thư mục `test/` của [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset/tree/5467f6012d78d1c446145d5f582da6096f852ae8/test) và 128 ảnh [COCO128](https://docs.ultralytics.com/datasets/detect/coco128/). Năm tên tệp PlantDoc chứa ký tự Windows không hỗ trợ được bỏ qua. Chia riêng ba nhóm ảnh cây trong danh mục, ảnh không có cây làm chủ thể và ảnh cây ngoài danh mục. Sắp mỗi nhóm theo SHA-256 nội dung ảnh và giữ mẫu ở các vị trí 1, 4, 7… để kiểm thử sau khi chọn ngưỡng trên phần còn lại.
-
-| Nhóm kiểm thử giữ riêng | Kết quả |
-| --- | --- |
-| 43 ảnh không có cây làm chủ thể | 11 ảnh bị từ chối, 32 ảnh được yêu cầu chụp lại. Cả 43 ảnh dừng trước YOLO. Nếu chỉ dùng YOLO và ngưỡng phân loại mẫu, 22 ảnh đủ điều kiện trả gợi ý sai. |
-| 69 ảnh cây thuộc danh mục | 66 ảnh qua bước kiểm tra đầu vào. 2 ảnh chưa rõ chủ thể theo MobileCLIP, 1 ảnh dưới ngưỡng kích thước. |
-| 9 ảnh cây thật ngoài danh mục | 9 ảnh qua MobileCLIP. Với ngưỡng phân loại mẫu, 4 ảnh được YOLO gán vào một loài trong danh mục. |
-
-Trên 75 ảnh qua bộ lọc, kiểm thử API FastAPI cho kết quả giống pipeline YOLO gốc ở toàn bộ vector 60 điểm và thứ tự top 5.
-
-Với ngưỡng mẫu `0.70` cho điểm và `0.15` cho chênh lệch, nhận diện loài trả đúng 41, sai 12 và không đưa ra kết quả cho 16 trong 69 ảnh có loài thuộc danh mục. Trên 64 ảnh có nhãn bệnh hoặc khỏe tương ứng rõ ràng với danh mục, chẩn đoán trả đúng 33, sai 16 và không đưa ra kết quả cho 15. Kết quả phản ánh các tập ảnh công khai nêu trên. Hiệu quả thực tế còn phụ thuộc ảnh chụp tại vườn, loài và bối cảnh.
+Mở `http://localhost:5000/health` để kiểm tra backend và `http://127.0.0.1:8001/health` để kiểm tra inference đã nạp model. Chạy `npm --prefix web run build` để kiểm tra bản build web.
