@@ -14,7 +14,7 @@ import { colors, radius, spacing } from "../../src/theme";
 import { componentStyles } from "../../src/theme/componentStyles";
 import {
   formatPrediction, historyTopPrediction, needsHigherConfidence, selectionLabel,
-  treatmentConfidenceNotice,
+  planConfidenceNotice,
 } from "../../src/components/diagnosis/diagnosisPresentation";
 
 export default function DiagnosisDetailScreen() {
@@ -102,7 +102,7 @@ export default function DiagnosisDetailScreen() {
                   </Button>
                 )}
                 {needsHigherConfidence(prediction) ? (
-                  <Text style={styles.secondary}>{treatmentConfidenceNotice}</Text>
+                  <Text style={styles.secondary}>{planConfidenceNotice(prediction)}</Text>
                 ) : prediction.plant_id && (!prediction.disease_id || prediction.treatment_available) && (
                   <Button style={componentStyles.buttonShape} mode="outlined"
                     icon={vip ? "calendar-plus" : "lock-outline"} disabled={addPlant.adding}

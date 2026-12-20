@@ -15,8 +15,17 @@ const diagnosisPhotos = require("../integrations/diagnosis-photo.service");
 const { sampleCatalogImages } = require("./catalog-photo.service");
 const { beginScan, saveScan } = require("./scan-quota.service");
 
-const hasTreatmentConfidence = (score) =>
+const hasPlanConfidence = (score) =>
   Number.isFinite(score) && score >= 0.6 && score <= 1;
+
+function assertPlanConfidence(candidate) {
+  if (!hasPlanConfidence(candidate?.confidence))
+    throw new AppError(
+      "DIAGNOSIS_LOW_CONFIDENCE",
+      400,
+      "Gợi ý AI cần độ tin cậy từ 60% để tạo lịch chăm sóc hoặc phác đồ điều trị.",
+    );
+}
 
 // Mục đích: Tạo lỗi kết quả model không hợp lệ.
 // Cách chạy: Trả AppError 502 khi dữ liệu không khớp hợp đồng hoặc taxonomy.
@@ -297,7 +306,7 @@ const createCatalogEnricher =
           "Danh mục cây/bệnh đã bị ẩn, thiếu nội dung định danh hoặc thiếu liên kết hợp lệ.",
         );
       }
-      const treatmentAvailable = Boolean(disease) && hasTreatmentConfidence(candidate.confidence);
+      const treatmentAvailable = Boolean(disease) && hasPlanConfidence(candidate.confidence);
       return {
         ...candidate,
         plant_id: String(plant._id),
@@ -511,7 +520,7 @@ const historyPredictions = (row, detail) => row.predictions?.map((candidate, ind
   ...(detail ? {
     plant_id: candidate.plant_id ? String(candidate.plant_id) : null,
     disease_id: candidate.disease_id ? String(candidate.disease_id) : null,
-    treatment_available: Boolean(candidate.disease_id && hasTreatmentConfidence(candidate.confidence) &&
+    treatment_available: Boolean(candidate.disease_id && hasPlanConfidence(candidate.confidence) &&
       (row.treatment_candidates ?? [row]).some((entry) =>
       String(entry.plant_id) === String(candidate.plant_id) && String(entry.disease_id) === String(candidate.disease_id))),
   } : {}),
@@ -594,12 +603,7 @@ const assertTreatmentCandidate = async (diagnosisId, userId, plantId, diseaseId,
     String(diagnosis.plant_id) === String(plantId) &&
     String(diagnosis.disease_id) === String(diseaseId);
   const selected = matchesLegacy ? diagnosis : diagnosis.predictions?.[selectedRank - 1];
-  if (!hasTreatmentConfidence(selected?.confidence))
-    throw new AppError(
-      "DIAGNOSIS_LOW_CONFIDENCE",
-      400,
-      "Cần độ tin cậy từ 60% để tạo phác đồ và lịch điều trị. Vui lòng chụp lại lá bệnh rõ hơn.",
-    );
+  assertPlanConfidence(selected);
   return diagnosis;
 };
 
@@ -609,8 +613,10 @@ const assertCareCandidate = async (diagnosisId, userId, plantId, rank, session) 
   const matchesLegacy = !diagnosis.predictions?.length && (rank === undefined || rank === 1) &&
     (diagnosis.result_kind === "plant" || diagnosis.is_healthy) &&
     String(plantId) === String(diagnosis.plant_id);
-  if (!matchesLegacy && !predictionRank(diagnosis, plantId, null, rank))
+  const selectedRank = predictionRank(diagnosis, plantId, null, rank);
+  if (!matchesLegacy && !selectedRank)
     throw new AppError("DIAGNOSIS_PLANT_MISMATCH", 400, "Cây không khớp gợi ý đã chọn để chăm sóc.");
+  assertPlanConfidence(matchesLegacy ? diagnosis : diagnosis.predictions[selectedRank - 1]);
   return diagnosis;
 };
 
