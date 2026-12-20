@@ -5,7 +5,7 @@ import { Button, RadioButton, Text } from "react-native-paper";
 import { colors, radius, spacing, typography } from "../../theme";
 import CatalogReferenceGallery from "./CatalogReferenceGallery";
 import {
-  formatConfidence, needsHigherConfidence, treatmentConfidenceNotice,
+  formatConfidence, needsHigherConfidence, planConfidenceNotice,
 } from "./diagnosisPresentation";
 
 export default function DiagnosisResult({
@@ -91,7 +91,7 @@ export default function DiagnosisResult({
                 Độ tin cậy {formatConfidence(candidate.confidence)}
               </Text>
               {needsHigherConfidence(candidate) && (
-                <Text style={styles.body}>{treatmentConfidenceNotice}</Text>
+                <Text style={styles.body}>{planConfidenceNotice(candidate)}</Text>
               )}
               {images?.length ? (
                 <CatalogReferenceGallery images={images} name={title} />
