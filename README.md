@@ -6,8 +6,8 @@ Plantify giúp người dùng quản lý vườn cây, nhận diện cây và g�
 
 1. **Quét ảnh.** MobileCLIP kiểm tra cây hoặc lá có phải chủ thể của ảnh. YOLO26m phân loại ảnh đạt yêu cầu, rồi backend đối chiếu nhãn với danh mục cây và bệnh. Kết quả đủ tin cậy được lưu vào lịch sử. Nếu chưa đủ, app hướng dẫn chụp lại.
 2. **Quản lý vườn.** Thêm cây từ danh mục, từ kết quả quét hoặc nhập tay. Có thể thêm nhiều cây cùng loài, mỗi cây có tên riêng trong vườn.
-3. **Chăm sóc.** Tạo lịch thủ công hoặc xem trước lịch theo tài liệu DOCX rồi áp dụng cho cây. App theo dõi từng lần hoàn thành trong chu kỳ chăm sóc.
-4. **Điều trị.** Xem trước phác đồ, chọn cây cùng loài trong vườn rồi tạo và bắt đầu lịch. App làm nổi bật bước cần làm tiếp, tạm dừng lịch chăm sóc của cây trong đợt điều trị và khôi phục khi kết thúc.
+3. **Chăm sóc.** Tạo lịch thủ công hoặc xem trước lịch theo tài liệu DOCX rồi áp dụng cho cây. Khi tạo lịch từ kết quả quét, gợi ý được chọn phải có độ tin cậy từ 60%.
+4. **Điều trị.** Chỉ gợi ý bệnh có độ tin cậy từ 60% mới cho phép tạo phác đồ và lịch điều trị. Xem trước phác đồ, chọn cây cùng loài trong vườn rồi bắt đầu lịch. App làm nổi bật bước tiếp theo, tạm dừng lịch chăm sóc trong đợt điều trị và khôi phục khi kết thúc.
 
 Trang chủ hiển thị thời tiết theo tỉnh hoặc thành phố qua OpenWeather. App còn có nhắc việc, chat AI, góp ý kết quả quét và ví nạp qua SePay để mua VIP.
 
@@ -51,7 +51,15 @@ Khi chạy trên điện thoại thật, đặt `EXPO_PUBLIC_API_URL=http://<IP-
 
 ### Chạy nhận diện và chẩn đoán
 
-Đặt bundle YOLO26m của dự án vào `inference/model/`. Từ thư mục gốc, chạy các lệnh PowerShell sau để cài các gói Python, tải MobileCLIP và khởi động inference ở cổng 8001.
+Dùng YOLO26m ngày 18/12/2026 với 62 nhãn, gồm gừng khỏe và gừng mất nước. Từ ZIP của lần huấn luyện 100 epoch, giải nén 4 tệp sau vào `inference/model/`, giữ nguyên thư mục con. Các tệp này không lưu trên Git.
+
+- `run_summary.json` và `checkpoint_metadata.json`
+- `metadata/class_mapping.json`
+- `weights/best_macro_f1.pt` (checkpoint ở epoch 73)
+
+Với MongoDB đang dùng 60 nhãn của bản 26/11/2026, chạy `node backend/scripts/migrate-yolo-20261218.js --apply` từ thư mục gốc để sao chép liên kết và thêm gừng. Chạy lại không có `--apply` để kiểm tra đủ 62 liên kết. Script cần danh mục cũ đã có dữ liệu hoặc đủ liên kết mới.
+
+Từ thư mục gốc, chạy các lệnh PowerShell sau để cài các gói Python, tải MobileCLIP và khởi động inference ở cổng 8001.
 
 ```powershell
 py -m venv inference/.venv

@@ -144,11 +144,10 @@ const generate = (input) => {
     user_plant_id: v.id(input.user_plant_id, "user_plant_id"),
     disease_id: v.id(input.disease_id, "disease_id"),
     preview_token: v.text(input.preview_token, "preview_token"),
+    diagnosis_id: v.id(input.diagnosis_id, "diagnosis_id"),
   };
   if (input.schedule_id !== undefined) result.schedule_id = v.id(input.schedule_id, "schedule_id");
   if (result.preview_token.length > 50000) v.invalid("preview_token", "Bản xem trước phác đồ quá lớn.");
-  if (input.diagnosis_id !== undefined && input.diagnosis_id !== null)
-    result.diagnosis_id = v.id(input.diagnosis_id, "diagnosis_id");
   if (input.start_date !== undefined) {
     if (typeof input.start_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.start_date))
       v.invalid("start_date", "Ngày bắt đầu phải có định dạng YYYY-MM-DD.");

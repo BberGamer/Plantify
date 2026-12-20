@@ -4,7 +4,9 @@ import { Image, StyleSheet, View } from "react-native";
 import { Button, RadioButton, Text } from "react-native-paper";
 import { colors, radius, spacing, typography } from "../../theme";
 import CatalogReferenceGallery from "./CatalogReferenceGallery";
-import { formatConfidence } from "./diagnosisPresentation";
+import {
+  formatConfidence, needsHigherConfidence, planConfidenceNotice,
+} from "./diagnosisPresentation";
 
 export default function DiagnosisResult({
   photo,
@@ -31,6 +33,7 @@ export default function DiagnosisResult({
   const canCreatePlan = (candidate) =>
     Boolean(
       candidate?.plant_id &&
+      !needsHigherConfidence(candidate) &&
       (!allowedPlantId || candidate.plant_id === allowedPlantId) &&
       (isPlantMode ||
         candidate.is_healthy ||
@@ -87,6 +90,9 @@ export default function DiagnosisResult({
               <Text style={styles.score}>
                 Độ tin cậy {formatConfidence(candidate.confidence)}
               </Text>
+              {needsHigherConfidence(candidate) && (
+                <Text style={styles.body}>{planConfidenceNotice(candidate)}</Text>
+              )}
               {images?.length ? (
                 <CatalogReferenceGallery images={images} name={title} />
               ) : (

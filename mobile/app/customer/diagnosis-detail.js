@@ -13,7 +13,8 @@ import { useFinanceSummary } from "../../src/hooks/useFinance";
 import { colors, radius, spacing } from "../../src/theme";
 import { componentStyles } from "../../src/theme/componentStyles";
 import {
-  formatPrediction, historyTopPrediction, selectionLabel,
+  formatPrediction, historyTopPrediction, needsHigherConfidence, selectionLabel,
+  planConfidenceNotice,
 } from "../../src/components/diagnosis/diagnosisPresentation";
 
 export default function DiagnosisDetailScreen() {
@@ -100,7 +101,9 @@ export default function DiagnosisDetailScreen() {
                     Thêm vào vườn
                   </Button>
                 )}
-                {prediction.plant_id && (!prediction.disease_id || prediction.treatment_available) && (
+                {needsHigherConfidence(prediction) ? (
+                  <Text style={styles.secondary}>{planConfidenceNotice(prediction)}</Text>
+                ) : prediction.plant_id && (!prediction.disease_id || prediction.treatment_available) && (
                   <Button style={componentStyles.buttonShape} mode="outlined"
                     icon={vip ? "calendar-plus" : "lock-outline"} disabled={addPlant.adding}
                     onPress={() => openPlan(prediction)}>
